@@ -55,6 +55,24 @@ public static class Cpf
         return segundo == digitos[10] - '0';
     }
 
+    /// <summary>
+    /// Mascara para exibicao: esconde os tres primeiros digitos e os dois
+    /// verificadores, preservando o miolo que basta para o vendedor reconhecer
+    /// o cliente. CPF e dado pessoal — o valor completo nao deve sair em corpo
+    /// de erro, que acaba em log de proxy e trace de APM.
+    /// Espera um CPF ja normalizado e valido; devolve o valor recebido
+    /// inalterado se nao tiver 11 digitos.
+    /// </summary>
+    public static string Mascarar(string cpfNormalizado)
+    {
+        if (cpfNormalizado.Length != QuantidadeDeDigitos)
+        {
+            return cpfNormalizado;
+        }
+
+        return $"***.{cpfNormalizado[3..6]}.{cpfNormalizado[6..9]}-**";
+    }
+
     private static bool TodosOsDigitosIguais(string digitos)
     {
         foreach (var caractere in digitos)

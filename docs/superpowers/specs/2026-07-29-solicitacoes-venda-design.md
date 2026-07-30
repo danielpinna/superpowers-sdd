@@ -171,9 +171,14 @@ nome de exceção ou pilha.
 {
   "title": "Solicitação duplicada",
   "status": 409,
-  "detail": "Já existe uma solicitação de venda para o CPF 52998224725."
+  "detail": "Já existe uma solicitação de venda para o CPF ***.982.247-**."
 }
 ```
+
+O CPF vem **mascarado** no `detail` — `Domain/Cpf.Mascarar` esconde os três
+primeiros dígitos e os dois verificadores. CPF é dado pessoal e este corpo de
+erro acaba em log de proxy e trace de APM; a resposta 201, que o próprio
+chamador enviou e precisa de volta, continua trazendo o CPF completo.
 
 ## Regras de validação
 
@@ -246,6 +251,15 @@ reporta as duas mensagens, como qualquer outro par de violações na API.
 A regra anterior — "a data precisa ser estritamente maior que hoje" — foi
 **removida**. O quinto dia útil é sempre futuro, então a checagem era redundante.
 
+**A data de instalação não tem teto superior.** Todos os outros campos foram
+limitados na rodada de endurecimento — nome, e-mail, quantidade de itens,
+quantidade e valor unitário — porque sem limite viravam amplificação de
+resposta ou estouro de `decimal`. A data não tem nenhum desses riscos:
+`DateOnly` é de tamanho fixo e um valor absurdo como `9999-12-31` é aceito e
+armazenado sem custo. Um teto seria uma regra de negócio (quão longe no
+futuro a empresa aceita agendar), não uma defesa técnica, e não foi pedido. A
+assimetria é deliberada.
+
 A data limite dentro da mensagem é formatada `dd/MM/yyyy` com
 `CultureInfo.GetCultureInfo("pt-BR")` passada explicitamente, pelo mesmo motivo
 que o valor monetário: a cultura do processo não pode influenciar a resposta.
@@ -306,14 +320,18 @@ Desenvolvimento por TDD: teste falhando, implementação, verde.
 
 **Unitários — `CpfTests`**: CPF válido com e sem máscara; dígito verificador
 incorreto no primeiro e no segundo dígito; dígitos repetidos; comprimento
-inválido (10, 12, 15 dígitos); **14 dígitos com CNPJ matematicamente válido,
-agora rejeitado** — regressão da mudança de 2026-07-30; string vazia; `null`;
-string com letras.
+inválido (10, 12, 15 dígitos) e dígitos com ruído que resulta em comprimento
+inválido após normalizar; **14 dígitos com CNPJ matematicamente válido, agora
+rejeitado** — regressão da mudança de 2026-07-30; string vazia; `null`; string
+com letras; `Mascarar` no caminho feliz e no passe adiante defensivo para um
+valor que não tem 11 dígitos.
 
 **Unitários — `DiasUteisTests`**: sábado e domingo não são dia útil, segunda a
 sexta são; avançar 5 dias úteis a partir de quarta cai na quarta seguinte; a
-partir de sexta atravessa dois fins de semana; a partir de sábado e de domingo;
-avançar zero dias; virada de mês e virada de ano.
+partir de sexta + 5 cai na sexta seguinte, atravessando um fim de semana; a
+partir de sábado e de domingo; avançar zero dias; virada de mês e virada de
+ano (01/01 é feriado e conta como dia útil, demonstrando a decisão de não ter
+tabela de feriados).
 
 **Unitários — `SolicitacaoVendaValidatorTests`**: caminho feliz sem violações; um
 teste por regra violada isoladamente (cada linha da tabela acima); o quarto dia
@@ -335,8 +353,10 @@ HTTP real, `TimeProvider` fixo):
 - 400 para lista de itens vazia
 - 400 para campo obrigatório ausente
 - 400 para JSON malformado
-- 400 agregando várias violações no mesmo `errors`
-- 409 no segundo POST com o mesmo CPF
+- 400 agregando violações de campos obrigatórios ausentes no mesmo `errors`
+- 400 agregando violações de tipos diferentes (CPF, e-mail, data, item) no
+  mesmo `errors`
+- 409 no segundo POST com o mesmo CPF, com o CPF mascarado no `detail`
 - 409 quando o segundo POST usa o mesmo CPF com máscara diferente
 - 201 quando dois CPFs diferentes registram solicitações
 - `valorTotal` armazenado e devolvido arredondado em duas casas

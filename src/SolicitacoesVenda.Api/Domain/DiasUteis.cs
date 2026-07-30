@@ -16,6 +16,8 @@ public static class DiasUteis
     /// Comecando numa quarta e avancando 5, devolve a quarta seguinte.
     /// Quantidade zero devolve <paramref name="inicio"/> inalterado, mesmo que
     /// caia em fim de semana.
+    /// Lanca <see cref="ArgumentOutOfRangeException"/> para quantidade negativa e
+    /// perto de <see cref="DateOnly.MaxValue"/>, onde o avanco estoura o calendario.
     /// </summary>
     public static DateOnly Adicionar(DateOnly inicio, int quantidade)
     {

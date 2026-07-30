@@ -40,7 +40,7 @@ Respostas:
 
 - `201 Created` — solicitação registrada, `id` no corpo
 - `400 Bad Request` — `application/problem+json` com todas as violações em `errors`
-- `409 Conflict` — já existe solicitação para o mesmo documento
+- `409 Conflict` — já existe solicitação para o mesmo CPF
 
 ### Regras
 

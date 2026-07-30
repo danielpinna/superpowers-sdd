@@ -157,6 +157,37 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Fact]
+    public async Task AgregaViolacoesDeTiposDiferentesNoMesmoErrors()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(Rota, new
+        {
+            cpfCliente = "111.111.111-11",          // digitos repetidos
+            nomeCliente = "Maria Silva",
+            emailCliente = "invalido",              // sem @
+            dataDesejadaInstalacao = "2026-08-08",  // sabado
+            itens = new[] { new { descricao = "Roteador", quantidade = 0, valorUnitario = 100.00m } },
+            valorTotal = 200.00m,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        var erros = corpo.RootElement.GetProperty("errors");
+
+        Assert.Equal("CPF inválido.", erros.GetProperty("cpfCliente")[0].GetString());
+        Assert.Equal("E-mail inválido.", erros.GetProperty("emailCliente")[0].GetString());
+        Assert.Equal(
+            "A data de instalação deve cair em um dia útil.",
+            erros.GetProperty("dataDesejadaInstalacao")[0].GetString());
+        Assert.Equal(
+            "A quantidade deve ser maior que zero.",
+            erros.GetProperty("itens[0].quantidade")[0].GetString());
+    }
+
+    [Fact]
     public async Task RejeitaCorpoVazioReportandoTodosOsCamposObrigatorios()
     {
         using var factory = new ApiFactory();
@@ -178,7 +209,7 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Theory]
-    [InlineData("{ \"cpfCliente\": ")]                       // corpo truncado
+    [InlineData("{ \"cpfCliente\": ")]                             // corpo truncado
     [InlineData("{ \"dataDesejadaInstalacao\": \"nao-e-data\" }")]  // valor nao parseavel
     public async Task RejeitaJsonMalformadoComStatus400(string json)
     {
@@ -253,7 +284,7 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(segunda);
         Assert.Equal("Solicitação duplicada", corpo.RootElement.GetProperty("title").GetString());
         Assert.Equal(
-            "Já existe uma solicitação de venda para o CPF 52998224725.",
+            "Já existe uma solicitação de venda para o CPF ***.982.247-**.",
             corpo.RootElement.GetProperty("detail").GetString());
     }
 

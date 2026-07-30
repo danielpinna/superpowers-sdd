@@ -65,11 +65,28 @@ public class CpfTests
     [Theory]
     [InlineData("5299822472")]     // 10 digitos
     [InlineData("529982247251")]   // 12 digitos
+    [InlineData("529982247251234")]   // 15 digitos
+    [InlineData("5299822472a")]       // 10 digitos apos normalizar
     [InlineData("")]
     [InlineData(null)]
     [InlineData("abc")]
     public void RejeitaComprimentoInvalido(string? valor)
     {
         Assert.False(Cpf.EhValido(valor));
+    }
+
+    [Fact]
+    public void MascararEscondeOsTresPrimeirosDigitosEOsDoisVerificadores()
+    {
+        Assert.Equal("***.982.247-**", Cpf.Mascarar("52998224725"));
+    }
+
+    [Theory]
+    [InlineData("5299822472")]      // 10 digitos
+    [InlineData("529982247251")]    // 12 digitos
+    [InlineData("")]
+    public void MascararDevolveOValorInalteradoQuandoNaoTem11Digitos(string valor)
+    {
+        Assert.Equal(valor, Cpf.Mascarar(valor));
     }
 }

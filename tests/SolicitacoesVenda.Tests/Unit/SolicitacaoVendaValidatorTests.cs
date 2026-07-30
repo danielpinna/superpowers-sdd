@@ -479,8 +479,8 @@ public class SolicitacaoVendaValidatorTests
             DataDesejadaInstalacao = DateOnly.Parse(data),
         });
 
-        Assert.Contains(
-            "A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026).",
+        Assert.Equal(
+            ["A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026)."],
             erros["dataDesejadaInstalacao"]);
     }
 

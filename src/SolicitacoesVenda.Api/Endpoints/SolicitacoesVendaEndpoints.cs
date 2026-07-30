@@ -43,7 +43,7 @@ public static class SolicitacoesVendaEndpoints
         {
             return Results.Problem(
                 title: "Solicitação duplicada",
-                detail: $"Já existe uma solicitação de venda para o CPF {solicitacao.CpfCliente}.",
+                detail: $"Já existe uma solicitação de venda para o CPF {Cpf.Mascarar(solicitacao.CpfCliente)}.",
                 statusCode: StatusCodes.Status409Conflict);
         }
 

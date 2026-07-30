@@ -8,9 +8,9 @@ namespace SolicitacoesVenda.Api.Storage;
 /// </summary>
 public sealed class InMemorySolicitacaoVendaRepository : ISolicitacaoVendaRepository
 {
-    private readonly ConcurrentDictionary<string, SolicitacaoVenda> _porDocumento =
+    private readonly ConcurrentDictionary<string, SolicitacaoVenda> _porCpf =
         new(StringComparer.Ordinal);
 
     public bool TryAdicionar(SolicitacaoVenda solicitacao) =>
-        _porDocumento.TryAdd(solicitacao.CpfCliente, solicitacao);
+        _porCpf.TryAdd(solicitacao.CpfCliente, solicitacao);
 }

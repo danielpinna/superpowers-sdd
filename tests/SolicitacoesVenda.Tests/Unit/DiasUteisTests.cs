@@ -27,12 +27,12 @@ public class DiasUteisTests
     // inicio,      quantidade, esperado
     [InlineData("2026-07-29", 5, "2026-08-05")]  // quarta -> quarta seguinte
     [InlineData("2026-07-27", 5, "2026-08-03")]  // segunda -> segunda seguinte
-    [InlineData("2026-07-31", 5, "2026-08-07")]  // sexta, atravessa dois fins de semana
+    [InlineData("2026-07-31", 5, "2026-08-07")]  // sexta + 5 cai na sexta seguinte, atravessando um fim de semana
     [InlineData("2026-08-01", 5, "2026-08-07")]  // sabado
     [InlineData("2026-08-02", 5, "2026-08-07")]  // domingo
     [InlineData("2026-07-31", 1, "2026-08-03")]  // sexta + 1 cai na segunda
     [InlineData("2026-07-30", 2, "2026-08-03")]  // atravessa a virada de mes
-    [InlineData("2026-12-31", 2, "2027-01-04")]  // atravessa a virada de ano
+    [InlineData("2026-12-31", 2, "2027-01-04")]  // virada de ano: 01/01 e feriado e conta como dia util
     public void AdicionarAvancaSomenteDiasUteis(string inicio, int quantidade, string esperado)
     {
         var resultado = DiasUteis.Adicionar(DateOnly.Parse(inicio), quantidade);

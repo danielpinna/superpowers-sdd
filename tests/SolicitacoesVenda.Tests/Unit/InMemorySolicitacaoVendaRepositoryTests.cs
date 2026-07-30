@@ -5,9 +5,9 @@ namespace SolicitacoesVenda.Tests.Unit;
 
 public class InMemorySolicitacaoVendaRepositoryTests
 {
-    private static SolicitacaoVenda Solicitacao(string documentoNormalizado) => new(
+    private static SolicitacaoVenda Solicitacao(string cpfNormalizado) => new(
         Id: Guid.NewGuid(),
-        CpfCliente: documentoNormalizado,
+        CpfCliente: cpfNormalizado,
         NomeCliente: "Maria Silva",
         EmailCliente: "maria@exemplo.com",
         DataDesejadaInstalacao: new DateOnly(2026, 9, 15),
