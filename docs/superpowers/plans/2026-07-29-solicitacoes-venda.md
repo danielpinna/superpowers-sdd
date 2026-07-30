@@ -74,7 +74,7 @@ Verificados manualmente contra os algoritmos de dígito verificador:
 - Create: `src/SolicitacoesVenda.Api/SolicitacoesVenda.Api.csproj`
 - Create: `src/SolicitacoesVenda.Api/Program.cs`
 - Create: `tests/SolicitacoesVenda.Tests/SolicitacoesVenda.Tests.csproj`
-- Create: `tests/SolicitacoesVenda.Tests/Unit/ScaffoldTests.cs`
+- Delete: `tests/SolicitacoesVenda.Tests/UnitTest1.cs` (gerado pelo template)
 - Create: `.gitignore`
 
 **Interfaces:**
@@ -130,29 +130,19 @@ app.Run();
 public partial class Program;
 ```
 
-- [ ] **Step 5: Escrever um teste de scaffold que falha**
+- [ ] **Step 5: Apagar o teste de exemplo do template e verificar o pipeline**
 
-Arquivo `tests/SolicitacoesVenda.Tests/Unit/ScaffoldTests.cs`. Este teste existe só para provar que o pipeline roda; ele será removido na Task 2.
+O template `xunit` gera um `UnitTest1.cs` de exemplo. Apague-o — os testes reais chegam na Task 2. Nenhum teste-placeholder é commitado.
 
-```csharp
-namespace SolicitacoesVenda.Tests.Unit;
-
-public class ScaffoldTests
-{
-    [Fact]
-    public void PipelineDeTestesEstaFuncionando()
-    {
-        Assert.Equal(2, 1 + 1);
-    }
-}
+```bash
+rm -f tests/SolicitacoesVenda.Tests/UnitTest1.cs
+dotnet build
+dotnet test
 ```
 
-- [ ] **Step 6: Rodar a suíte**
+Expected: `dotnet build` compila os dois projetos sem erros. `dotnet test` termina com sucesso reportando zero testes executados — isso é o pipeline provado. Se `dotnet test` falhar por não encontrar testes, verifique se o pacote `xunit.runner.visualstudio` (ou o runner equivalente do template) está no `.csproj`; um projeto sem testes não deve ser tratado como falha.
 
-Run: `dotnet test`
-Expected: PASS, 1 teste. Se falhar por causa do arquivo `UnitTest1.cs` gerado pelo template, apague `tests/SolicitacoesVenda.Tests/UnitTest1.cs` e rode de novo.
-
-- [ ] **Step 7: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add .gitignore sdd-super.sln src tests
@@ -168,7 +158,6 @@ git commit -m "chore: scaffold da solucao com projeto de API e de testes"
 - Create: `src/SolicitacoesVenda.Api/Domain/Documento.cs`
 - Test: `tests/SolicitacoesVenda.Tests/Unit/CpfCnpjTests.cs`
 - Test: `tests/SolicitacoesVenda.Tests/Unit/DocumentoTests.cs`
-- Delete: `tests/SolicitacoesVenda.Tests/Unit/ScaffoldTests.cs`
 
 **Interfaces:**
 - Consumes: nada.
@@ -453,13 +442,9 @@ public static class Documento
 }
 ```
 
-- [ ] **Step 8: Rodar para confirmar que passa e apagar o teste de scaffold**
+- [ ] **Step 8: Rodar a suíte inteira**
 
-```bash
-rm tests/SolicitacoesVenda.Tests/Unit/ScaffoldTests.cs
-dotnet test
-```
-
+Run: `dotnet test`
 Expected: PASS, 31 testes (19 de `CpfCnpjTests` + 12 de `DocumentoTests`).
 
 - [ ] **Step 9: Commit**
@@ -1909,7 +1894,7 @@ Esperado: `HTTP/1.1 201 Created`. Repetindo o mesmo comando: `HTTP/1.1 409 Confl
 
 | Task | Novos | Acumulado |
 |---|---|---|
-| 1 | 1 (removido na Task 2) | 1 |
+| 1 | 0 (só scaffold) | 0 |
 | 2 | 31 | 31 |
 | 3 | 18 | 49 |
 | 4 | 20 | 69 |
