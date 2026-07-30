@@ -8,7 +8,7 @@ public class SolicitacaoVendaValidatorTests
     private static readonly DateOnly Hoje = new(2026, 7, 29);
 
     private static SolicitacaoVendaRequest RequisicaoValida() => new(
-        DocumentoCliente: "529.982.247-25",
+        CpfCliente: "529.982.247-25",
         NomeCliente: "Maria Silva",
         EmailCliente: "maria@exemplo.com",
         DataDesejadaInstalacao: new DateOnly(2026, 9, 15),
@@ -28,27 +28,27 @@ public class SolicitacaoVendaValidatorTests
     }
 
     [Fact]
-    public void DocumentoAusenteEhObrigatorio()
+    public void CpfAusenteEhObrigatorio()
     {
-        var erros = Validar(RequisicaoValida() with { DocumentoCliente = null });
+        var erros = Validar(RequisicaoValida() with { CpfCliente = null });
 
-        Assert.Equal(["Campo obrigatório."], erros["documentoCliente"]);
+        Assert.Equal(["Campo obrigatório."], erros["cpfCliente"]);
     }
 
     [Fact]
-    public void DocumentoVazioEhObrigatorio()
+    public void CpfVazioEhObrigatorio()
     {
-        var erros = Validar(RequisicaoValida() with { DocumentoCliente = "   " });
+        var erros = Validar(RequisicaoValida() with { CpfCliente = "   " });
 
-        Assert.Equal(["Campo obrigatório."], erros["documentoCliente"]);
+        Assert.Equal(["Campo obrigatório."], erros["cpfCliente"]);
     }
 
     [Fact]
-    public void DocumentoInvalidoEhRejeitado()
+    public void CpfInvalidoEhRejeitado()
     {
-        var erros = Validar(RequisicaoValida() with { DocumentoCliente = "529.982.247-26" });
+        var erros = Validar(RequisicaoValida() with { CpfCliente = "529.982.247-26" });
 
-        Assert.Equal(["CPF inválido."], erros["documentoCliente"]);
+        Assert.Equal(["CPF inválido."], erros["cpfCliente"]);
     }
 
     [Theory]
@@ -99,12 +99,12 @@ public class SolicitacaoVendaValidatorTests
     {
         var erros = Validar(RequisicaoValida() with
         {
-            DocumentoCliente = "123",
+            CpfCliente = "123",
             NomeCliente = null,
             EmailCliente = "maria",
         });
 
-        Assert.Equal(["CPF inválido."], erros["documentoCliente"]);
+        Assert.Equal(["CPF inválido."], erros["cpfCliente"]);
         Assert.Equal(["Campo obrigatório."], erros["nomeCliente"]);
         Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
         Assert.Equal(3, erros.Count);
@@ -457,14 +457,14 @@ public class SolicitacaoVendaValidatorTests
     public void AgregaViolacoesDeTodasAsRegras()
     {
         var erros = Validar(new SolicitacaoVendaRequest(
-            DocumentoCliente: "111.111.111-11",
+            CpfCliente: "111.111.111-11",
             NomeCliente: null,
             EmailCliente: "invalido",
             DataDesejadaInstalacao: Hoje,
             Itens: [],
             ValorTotal: null));
 
-        Assert.Equal(["CPF inválido."], erros["documentoCliente"]);
+        Assert.Equal(["CPF inválido."], erros["cpfCliente"]);
         Assert.Equal(["Campo obrigatório."], erros["nomeCliente"]);
         Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
         Assert.Equal(

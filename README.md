@@ -25,7 +25,7 @@ dotnet test
 
 ```json
 {
-  "documentoCliente": "529.982.247-25",
+  "cpfCliente": "529.982.247-25",
   "nomeCliente": "Maria Silva",
   "emailCliente": "maria@exemplo.com",
   "dataDesejadaInstalacao": "2026-09-15",
@@ -45,10 +45,10 @@ Respostas:
 ### Regras
 
 - Todos os campos são obrigatórios e a lista precisa de ao menos um item
-- O documento precisa ser um CPF ou CNPJ válido (aceita com ou sem máscara)
+- O `cpfCliente` precisa ser um CPF válido (aceita com ou sem máscara). CNPJ não é aceito
 - A data de instalação precisa ser futura — hoje não vale
 - O valor total precisa bater com a soma de `quantidade × valorUnitario` dos itens
-- Um documento pode ter no máximo uma solicitação registrada
+- Um CPF pode ter no máximo uma solicitação registrada
 
 Limites de tamanho:
 

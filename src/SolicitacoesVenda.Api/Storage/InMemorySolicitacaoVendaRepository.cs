@@ -4,7 +4,7 @@ using SolicitacoesVenda.Api.Domain;
 namespace SolicitacoesVenda.Api.Storage;
 
 /// <summary>
-/// Armazenamento em memoria com o documento normalizado como chave de identidade.
+/// Armazenamento em memoria com o CPF normalizado como chave de identidade.
 /// </summary>
 public sealed class InMemorySolicitacaoVendaRepository : ISolicitacaoVendaRepository
 {
@@ -12,5 +12,5 @@ public sealed class InMemorySolicitacaoVendaRepository : ISolicitacaoVendaReposi
         new(StringComparer.Ordinal);
 
     public bool TryAdicionar(SolicitacaoVenda solicitacao) =>
-        _porDocumento.TryAdd(solicitacao.DocumentoCliente, solicitacao);
+        _porDocumento.TryAdd(solicitacao.CpfCliente, solicitacao);
 }

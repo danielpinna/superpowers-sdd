@@ -6,12 +6,12 @@ public sealed record ItemResponse(
     decimal ValorUnitario);
 
 /// <summary>
-/// Solicitacao registrada. <see cref="DocumentoCliente"/> vem normalizado
+/// Solicitacao registrada. <see cref="CpfCliente"/> vem normalizado
 /// (somente digitos).
 /// </summary>
 public sealed record SolicitacaoVendaResponse(
     Guid Id,
-    string DocumentoCliente,
+    string CpfCliente,
     string NomeCliente,
     string EmailCliente,
     DateOnly DataDesejadaInstalacao,

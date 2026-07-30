@@ -10,12 +10,12 @@ public class SolicitacoesVendaEndpointTests
     private const string Rota = "/api/solicitacoes-venda";
 
     private static object CorpoValido(
-        string documento = "529.982.247-25",
+        string cpf = "529.982.247-25",
         string? data = null,
         object[]? itens = null,
         decimal valorTotal = 200.00m) => new
         {
-            documentoCliente = documento,
+            cpfCliente = cpf,
             nomeCliente = "Maria Silva",
             emailCliente = "maria@exemplo.com",
             dataDesejadaInstalacao = data ?? "2026-09-15",
@@ -40,7 +40,7 @@ public class SolicitacoesVendaEndpointTests
         var raiz = corpo.RootElement;
 
         Assert.NotEqual(Guid.Empty, raiz.GetProperty("id").GetGuid());
-        Assert.Equal("52998224725", raiz.GetProperty("documentoCliente").GetString());
+        Assert.Equal("52998224725", raiz.GetProperty("cpfCliente").GetString());
         Assert.Equal("Maria Silva", raiz.GetProperty("nomeCliente").GetString());
         Assert.Equal("maria@exemplo.com", raiz.GetProperty("emailCliente").GetString());
         Assert.Equal("2026-09-15", raiz.GetProperty("dataDesejadaInstalacao").GetString());
@@ -60,13 +60,13 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Fact]
-    public async Task RejeitaDocumentoInvalidoComStatus400()
+    public async Task RejeitaCpfInvalidoComStatus400()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
         var resposta = await client.PostAsJsonAsync(
-            Rota, CorpoValido(documento: "529.982.247-26"));
+            Rota, CorpoValido(cpf: "529.982.247-26"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         Assert.Equal("application/problem+json", resposta.Content.Headers.ContentType?.MediaType);
@@ -77,7 +77,7 @@ public class SolicitacoesVendaEndpointTests
             "CPF inválido.",
             corpo.RootElement
                 .GetProperty("errors")
-                .GetProperty("documentoCliente")[0]
+                .GetProperty("cpfCliente")[0]
                 .GetString());
     }
 
@@ -147,7 +147,7 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(resposta);
         var erros = corpo.RootElement.GetProperty("errors");
 
-        Assert.Equal("Campo obrigatório.", erros.GetProperty("documentoCliente")[0].GetString());
+        Assert.Equal("Campo obrigatório.", erros.GetProperty("cpfCliente")[0].GetString());
         Assert.Equal("Campo obrigatório.", erros.GetProperty("nomeCliente")[0].GetString());
         Assert.Equal("Campo obrigatório.", erros.GetProperty("emailCliente")[0].GetString());
         Assert.Equal("Campo obrigatório.", erros.GetProperty("dataDesejadaInstalacao")[0].GetString());
@@ -156,7 +156,7 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Theory]
-    [InlineData("{ \"documentoCliente\": ")]                       // corpo truncado
+    [InlineData("{ \"cpfCliente\": ")]                       // corpo truncado
     [InlineData("{ \"dataDesejadaInstalacao\": \"nao-e-data\" }")]  // valor nao parseavel
     public async Task RejeitaJsonMalformadoComStatus400(string json)
     {
@@ -227,7 +227,7 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(segunda);
         Assert.Equal("Solicitação duplicada", corpo.RootElement.GetProperty("title").GetString());
         Assert.Equal(
-            "Já existe uma solicitação de venda para o documento 52998224725.",
+            "Já existe uma solicitação de venda para o CPF 52998224725.",
             corpo.RootElement.GetProperty("detail").GetString());
     }
 
@@ -237,21 +237,21 @@ public class SolicitacoesVendaEndpointTests
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
+        await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-25"));
 
-        var segunda = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "52998224725"));
+        var segunda = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "52998224725"));
 
         Assert.Equal(HttpStatusCode.Conflict, segunda.StatusCode);
     }
 
     [Fact]
-    public async Task AceitaSolicitacoesDeDocumentosDiferentes()
+    public async Task AceitaSolicitacoesDeCpfsDiferentes()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        var cpf = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
-        var outroCpf = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "111.444.777-35"));
+        var cpf = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-25"));
+        var outroCpf = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "111.444.777-35"));
 
         Assert.Equal(HttpStatusCode.Created, cpf.StatusCode);
         Assert.Equal(HttpStatusCode.Created, outroCpf.StatusCode);
@@ -264,7 +264,7 @@ public class SolicitacoesVendaEndpointTests
         using var client = factory.CreateClient();
 
         var resposta = await client.PostAsJsonAsync(
-            Rota, CorpoValido(documento: "11.222.333/0001-81"));
+            Rota, CorpoValido(cpf: "11.222.333/0001-81"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
 
@@ -273,19 +273,19 @@ public class SolicitacoesVendaEndpointTests
             "CPF inválido.",
             corpo.RootElement
                 .GetProperty("errors")
-                .GetProperty("documentoCliente")[0]
+                .GetProperty("cpfCliente")[0]
                 .GetString());
     }
 
     [Fact]
-    public async Task DocumentoInvalidoRetorna400MesmoQuandoJaExisteSolicitacao()
+    public async Task CpfInvalidoRetorna400MesmoQuandoJaExisteSolicitacao()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
+        await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-25"));
 
-        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-2"));
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-2"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
     }

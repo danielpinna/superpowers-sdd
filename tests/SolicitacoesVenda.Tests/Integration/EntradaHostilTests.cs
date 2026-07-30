@@ -37,7 +37,7 @@ public class EntradaHostilTests
             { "nome gigante", Corpo("\"nomeCliente\":\"" + new string('a', 100_000) + "\"") },
             { "data nao parseavel", Corpo("\"dataDesejadaInstalacao\":\"nao-e-data\"") },
             { "valorTotal textual", Corpo("\"valorTotal\":\"abc\"") },
-            { "corpo truncado", "{ \"documentoCliente\": " },
+            { "corpo truncado", "{ \"cpfCliente\": " },
             { "itens como objeto", Corpo("\"itens\":{}") },
             { "corpo vazio", string.Empty },
         };
@@ -51,7 +51,7 @@ public class EntradaHostilTests
     private static string Corpo(string fragmentoHostil) =>
         """
         {
-          "documentoCliente": "529.982.247-25",
+          "cpfCliente": "529.982.247-25",
           "nomeCliente": "Maria Silva",
           "emailCliente": "maria@exemplo.com",
           "dataDesejadaInstalacao": "2026-09-15",

@@ -43,7 +43,7 @@ public static class SolicitacoesVendaEndpoints
         {
             return Results.Problem(
                 title: "Solicitação duplicada",
-                detail: $"Já existe uma solicitação de venda para o documento {solicitacao.DocumentoCliente}.",
+                detail: $"Já existe uma solicitação de venda para o CPF {solicitacao.CpfCliente}.",
                 statusCode: StatusCodes.Status409Conflict);
         }
 
@@ -53,7 +53,7 @@ public static class SolicitacoesVendaEndpoints
 
     private static SolicitacaoVenda ParaDominio(SolicitacaoVendaRequest request) => new(
         Id: Guid.NewGuid(),
-        DocumentoCliente: Cpf.Normalizar(request.DocumentoCliente),
+        CpfCliente: Cpf.Normalizar(request.CpfCliente),
         NomeCliente: request.NomeCliente!.Trim(),
         EmailCliente: request.EmailCliente!.Trim(),
         DataDesejadaInstalacao: request.DataDesejadaInstalacao!.Value,
@@ -70,7 +70,7 @@ public static class SolicitacoesVendaEndpoints
 
     private static SolicitacaoVendaResponse ParaResposta(SolicitacaoVenda solicitacao) => new(
         solicitacao.Id,
-        solicitacao.DocumentoCliente,
+        solicitacao.CpfCliente,
         solicitacao.NomeCliente,
         solicitacao.EmailCliente,
         solicitacao.DataDesejadaInstalacao,
