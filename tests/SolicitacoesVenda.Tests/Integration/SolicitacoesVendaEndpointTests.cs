@@ -74,7 +74,7 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(resposta);
         Assert.Equal("Solicitação inválida", corpo.RootElement.GetProperty("title").GetString());
         Assert.Equal(
-            "CPF ou CNPJ inválido.",
+            "CPF inválido.",
             corpo.RootElement
                 .GetProperty("errors")
                 .GetProperty("documentoCliente")[0]
@@ -252,11 +252,29 @@ public class SolicitacoesVendaEndpointTests
 
         var cpf = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
         var outroCpf = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "111.444.777-35"));
-        var cnpj = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "11.222.333/0001-81"));
 
         Assert.Equal(HttpStatusCode.Created, cpf.StatusCode);
         Assert.Equal(HttpStatusCode.Created, outroCpf.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, cnpj.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejeitaCnpjComStatus400()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(
+            Rota, CorpoValido(documento: "11.222.333/0001-81"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        Assert.Equal(
+            "CPF inválido.",
+            corpo.RootElement
+                .GetProperty("errors")
+                .GetProperty("documentoCliente")[0]
+                .GetString());
     }
 
     [Fact]

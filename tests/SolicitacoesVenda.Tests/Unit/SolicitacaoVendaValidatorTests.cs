@@ -48,7 +48,7 @@ public class SolicitacaoVendaValidatorTests
     {
         var erros = Validar(RequisicaoValida() with { DocumentoCliente = "529.982.247-26" });
 
-        Assert.Equal(["CPF ou CNPJ inválido."], erros["documentoCliente"]);
+        Assert.Equal(["CPF inválido."], erros["documentoCliente"]);
     }
 
     [Theory]
@@ -104,7 +104,7 @@ public class SolicitacaoVendaValidatorTests
             EmailCliente = "maria",
         });
 
-        Assert.Equal(["CPF ou CNPJ inválido."], erros["documentoCliente"]);
+        Assert.Equal(["CPF inválido."], erros["documentoCliente"]);
         Assert.Equal(["Campo obrigatório."], erros["nomeCliente"]);
         Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
         Assert.Equal(3, erros.Count);
@@ -464,7 +464,7 @@ public class SolicitacaoVendaValidatorTests
             Itens: [],
             ValorTotal: null));
 
-        Assert.Equal(["CPF ou CNPJ inválido."], erros["documentoCliente"]);
+        Assert.Equal(["CPF inválido."], erros["documentoCliente"]);
         Assert.Equal(["Campo obrigatório."], erros["nomeCliente"]);
         Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
         Assert.Equal(

@@ -53,7 +53,7 @@ public static class SolicitacoesVendaEndpoints
 
     private static SolicitacaoVenda ParaDominio(SolicitacaoVendaRequest request) => new(
         Id: Guid.NewGuid(),
-        DocumentoCliente: Documento.Normalizar(request.DocumentoCliente),
+        DocumentoCliente: Cpf.Normalizar(request.DocumentoCliente),
         NomeCliente: request.NomeCliente!.Trim(),
         EmailCliente: request.EmailCliente!.Trim(),
         DataDesejadaInstalacao: request.DataDesejadaInstalacao!.Value,

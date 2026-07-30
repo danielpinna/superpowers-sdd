@@ -38,7 +38,7 @@ public class InMemorySolicitacaoVendaRepositoryTests
         repositorio.TryAdicionar(Solicitacao("52998224725"));
 
         Assert.True(repositorio.TryAdicionar(Solicitacao("11144477735")));
-        Assert.True(repositorio.TryAdicionar(Solicitacao("11222333000181")));
+        Assert.True(repositorio.TryAdicionar(Solicitacao("12345678909")));
     }
 
     [Fact]

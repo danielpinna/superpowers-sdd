@@ -25,7 +25,7 @@ public static class SolicitacaoVendaValidator
     {
         var resultado = new ValidationResult();
 
-        ValidarDocumento(request.DocumentoCliente, resultado);
+        ValidarCpf(request.DocumentoCliente, resultado);
         ValidarNome(request.NomeCliente, resultado);
         ValidarEmail(request.EmailCliente, resultado);
         ValidarData(request.DataDesejadaInstalacao, hoje, resultado);
@@ -35,17 +35,17 @@ public static class SolicitacaoVendaValidator
         return resultado;
     }
 
-    private static void ValidarDocumento(string? documento, ValidationResult resultado)
+    private static void ValidarCpf(string? cpf, ValidationResult resultado)
     {
-        if (string.IsNullOrWhiteSpace(documento))
+        if (string.IsNullOrWhiteSpace(cpf))
         {
             resultado.Adicionar("documentoCliente", CampoObrigatorio);
             return;
         }
 
-        if (!Documento.EhValido(documento))
+        if (!Cpf.EhValido(cpf))
         {
-            resultado.Adicionar("documentoCliente", "CPF ou CNPJ inválido.");
+            resultado.Adicionar("documentoCliente", "CPF inválido.");
         }
     }
 
