@@ -1190,7 +1190,7 @@ Adicione `using System.Globalization;` ao topo do arquivo e os métodos:
 - [ ] **Step 8: Rodar para confirmar que passa**
 
 Run: `dotnet test --filter "FullyQualifiedName~SolicitacaoVendaValidatorTests"`
-Expected: PASS, 38 testes.
+Expected: PASS, 40 testes.
 
 Se `ValorTotalDivergenteEhRejeitado` falhar por causa do separador (`200.00` em vez de `200,00`), confirme que o `CultureInfo.GetCultureInfo("pt-BR")` está sendo passado ao `ToString` — a cultura do processo não deve influenciar.
 
@@ -1202,7 +1202,7 @@ git add src tests
 git commit -m "feat: validacao de data futura, itens e conferencia do valor total"
 ```
 
-Expected: PASS, 69 testes.
+Expected: PASS, 71 testes.
 
 ---
 
@@ -1346,7 +1346,7 @@ git add src tests
 git commit -m "feat: repositorio em memoria com deteccao atomica de duplicidade"
 ```
 
-Expected: PASS, 73 testes.
+Expected: PASS, 75 testes.
 
 ---
 
@@ -1795,7 +1795,7 @@ git add src tests
 git commit -m "feat: endpoint POST /api/solicitacoes-venda"
 ```
 
-Expected: PASS, 86 testes.
+Expected: PASS, 88 testes.
 
 - [ ] **Step 9: Documentar o uso no README**
 
@@ -1861,7 +1861,7 @@ git add README.md
 git commit -m "docs: documenta execucao e contrato do endpoint no README"
 ```
 
-Expected: PASS, 86 testes.
+Expected: PASS, 88 testes.
 
 ---
 
@@ -1874,7 +1874,7 @@ dotnet build
 dotnet test
 ```
 
-Esperado: build sem erros, 86 testes passando. Depois suba a API e faça um POST real:
+Esperado: build sem erros, 88 testes passando. Depois suba a API e faça um POST real:
 
 ```bash
 dotnet run --project src/SolicitacoesVenda.Api
@@ -1897,8 +1897,8 @@ Esperado: `HTTP/1.1 201 Created`. Repetindo o mesmo comando: `HTTP/1.1 409 Confl
 | 1 | 0 (só scaffold) | 0 |
 | 2 | 31 | 31 |
 | 3 | 18 | 49 |
-| 4 | 20 | 69 |
-| 5 | 4 | 73 |
-| 6 | 13 | 86 |
+| 4 | 22 | 71 |
+| 5 | 4 | 75 |
+| 6 | 13 | 88 |
 
 Os números são orientativos — `[Theory]` conta um teste por `InlineData`. Se divergirem, verifique se algum caso deixou de ser escrito; divergência não é motivo para alterar asserções.
