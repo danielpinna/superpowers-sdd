@@ -20,12 +20,13 @@ public static class SolicitacaoVendaValidator
     internal const int TamanhoMaximoDaDescricao = 300;
     internal const int QuantidadeMaxima = 1_000_000;
     internal const decimal ValorUnitarioMaximo = 1_000_000_000m;
+    internal const int DiasUteisDeAntecedencia = 5;
 
     public static ValidationResult Validate(SolicitacaoVendaRequest request, DateOnly hoje)
     {
         var resultado = new ValidationResult();
 
-        ValidarDocumento(request.DocumentoCliente, resultado);
+        ValidarCpf(request.CpfCliente, resultado);
         ValidarNome(request.NomeCliente, resultado);
         ValidarEmail(request.EmailCliente, resultado);
         ValidarData(request.DataDesejadaInstalacao, hoje, resultado);
@@ -35,17 +36,17 @@ public static class SolicitacaoVendaValidator
         return resultado;
     }
 
-    private static void ValidarDocumento(string? documento, ValidationResult resultado)
+    private static void ValidarCpf(string? cpf, ValidationResult resultado)
     {
-        if (string.IsNullOrWhiteSpace(documento))
+        if (string.IsNullOrWhiteSpace(cpf))
         {
-            resultado.Adicionar("documentoCliente", CampoObrigatorio);
+            resultado.Adicionar("cpfCliente", CampoObrigatorio);
             return;
         }
 
-        if (!Documento.EhValido(documento))
+        if (!Cpf.EhValido(cpf))
         {
-            resultado.Adicionar("documentoCliente", "CPF ou CNPJ inválido.");
+            resultado.Adicionar("cpfCliente", "CPF inválido.");
         }
     }
 
@@ -116,6 +117,11 @@ public static class SolicitacaoVendaValidator
         return posicaoPonto > 0 && posicaoPonto < dominio.Length - 1;
     }
 
+    /// <summary>
+    /// Duas regras independentes, ambas reportadas: a data precisa cair em dia
+    /// util e precisa ter a antecedencia minima. Um sabado cedo demais viola as
+    /// duas.
+    /// </summary>
     private static void ValidarData(DateOnly? data, DateOnly hoje, ValidationResult resultado)
     {
         if (data is null)
@@ -124,11 +130,24 @@ public static class SolicitacaoVendaValidator
             return;
         }
 
-        if (data.Value <= hoje)
+        if (!DiasUteis.EhDiaUtil(data.Value))
         {
             resultado.Adicionar(
                 "dataDesejadaInstalacao",
-                "A data desejada de instalação deve ser futura.");
+                "A data de instalação deve cair em um dia útil.");
+        }
+
+        var primeiraDataAceita = DiasUteis.Adicionar(hoje, DiasUteisDeAntecedencia);
+
+        if (data.Value < primeiraDataAceita)
+        {
+            var limite = primeiraDataAceita.ToString(
+                "dd/MM/yyyy",
+                CultureInfo.GetCultureInfo("pt-BR"));
+
+            resultado.Adicionar(
+                "dataDesejadaInstalacao",
+                $"A data de instalação exige ao menos {DiasUteisDeAntecedencia} dias úteis de antecedência (a partir de {limite}).");
         }
     }
 

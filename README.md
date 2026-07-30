@@ -25,7 +25,7 @@ dotnet test
 
 ```json
 {
-  "documentoCliente": "529.982.247-25",
+  "cpfCliente": "529.982.247-25",
   "nomeCliente": "Maria Silva",
   "emailCliente": "maria@exemplo.com",
   "dataDesejadaInstalacao": "2026-09-15",
@@ -40,15 +40,16 @@ Respostas:
 
 - `201 Created` — solicitação registrada, `id` no corpo
 - `400 Bad Request` — `application/problem+json` com todas as violações em `errors`
-- `409 Conflict` — já existe solicitação para o mesmo documento
+- `409 Conflict` — já existe solicitação para o mesmo CPF
 
 ### Regras
 
 - Todos os campos são obrigatórios e a lista precisa de ao menos um item
-- O documento precisa ser um CPF ou CNPJ válido (aceita com ou sem máscara)
-- A data de instalação precisa ser futura — hoje não vale
+- O `cpfCliente` precisa ser um CPF válido (aceita com ou sem máscara). CNPJ não é aceito
+- A data de instalação precisa cair em um dia útil (segunda a sexta)
+- A data de instalação precisa ter ao menos 5 dias úteis de antecedência. Feriado conta como dia útil
 - O valor total precisa bater com a soma de `quantidade × valorUnitario` dos itens
-- Um documento pode ter no máximo uma solicitação registrada
+- Um CPF pode ter no máximo uma solicitação registrada
 
 Limites de tamanho:
 

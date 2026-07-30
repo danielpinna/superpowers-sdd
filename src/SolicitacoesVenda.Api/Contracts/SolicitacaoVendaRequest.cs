@@ -7,7 +7,7 @@ namespace SolicitacoesVenda.Api.Contracts;
 /// perfeitamente legal e o desserializador entrega um elemento nulo.
 /// </summary>
 public sealed record SolicitacaoVendaRequest(
-    string? DocumentoCliente,
+    string? CpfCliente,
     string? NomeCliente,
     string? EmailCliente,
     DateOnly? DataDesejadaInstalacao,

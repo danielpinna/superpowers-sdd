@@ -10,12 +10,12 @@ public class SolicitacoesVendaEndpointTests
     private const string Rota = "/api/solicitacoes-venda";
 
     private static object CorpoValido(
-        string documento = "529.982.247-25",
+        string cpf = "529.982.247-25",
         string? data = null,
         object[]? itens = null,
         decimal valorTotal = 200.00m) => new
         {
-            documentoCliente = documento,
+            cpfCliente = cpf,
             nomeCliente = "Maria Silva",
             emailCliente = "maria@exemplo.com",
             dataDesejadaInstalacao = data ?? "2026-09-15",
@@ -40,7 +40,7 @@ public class SolicitacoesVendaEndpointTests
         var raiz = corpo.RootElement;
 
         Assert.NotEqual(Guid.Empty, raiz.GetProperty("id").GetGuid());
-        Assert.Equal("52998224725", raiz.GetProperty("documentoCliente").GetString());
+        Assert.Equal("52998224725", raiz.GetProperty("cpfCliente").GetString());
         Assert.Equal("Maria Silva", raiz.GetProperty("nomeCliente").GetString());
         Assert.Equal("maria@exemplo.com", raiz.GetProperty("emailCliente").GetString());
         Assert.Equal("2026-09-15", raiz.GetProperty("dataDesejadaInstalacao").GetString());
@@ -60,13 +60,13 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Fact]
-    public async Task RejeitaDocumentoInvalidoComStatus400()
+    public async Task RejeitaCpfInvalidoComStatus400()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
         var resposta = await client.PostAsJsonAsync(
-            Rota, CorpoValido(documento: "529.982.247-26"));
+            Rota, CorpoValido(cpf: "529.982.247-26"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         Assert.Equal("application/problem+json", resposta.Content.Headers.ContentType?.MediaType);
@@ -74,17 +74,17 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(resposta);
         Assert.Equal("Solicitação inválida", corpo.RootElement.GetProperty("title").GetString());
         Assert.Equal(
-            "CPF ou CNPJ inválido.",
+            "CPF inválido.",
             corpo.RootElement
                 .GetProperty("errors")
-                .GetProperty("documentoCliente")[0]
+                .GetProperty("cpfCliente")[0]
                 .GetString());
     }
 
     [Theory]
-    [InlineData("2026-07-28")]  // passado
-    [InlineData("2026-07-29")]  // hoje
-    public async Task RejeitaDataNaoFuturaComStatus400(string data)
+    [InlineData("2026-07-30")]  // amanha: so 1 dia util de antecedencia
+    [InlineData("2026-08-04")]  // 4o dia util
+    public async Task RejeitaDataSemAntecedenciaMinimaComStatus400(string data)
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
@@ -94,8 +94,30 @@ public class SolicitacoesVendaEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
 
         using var corpo = await LerJsonAsync(resposta);
+
+        // Ambas as datas do Theory sao dias uteis, entao a unica violacao e a de
+        // antecedencia — por isso a asserção pode ser exata no indice 0.
         Assert.Equal(
-            "A data desejada de instalação deve ser futura.",
+            "A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026).",
+            corpo.RootElement
+                .GetProperty("errors")
+                .GetProperty("dataDesejadaInstalacao")[0]
+                .GetString());
+    }
+
+    [Fact]
+    public async Task RejeitaDataEmFimDeSemanaComStatus400()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-08-08"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        Assert.Equal(
+            "A data de instalação deve cair em um dia útil.",
             corpo.RootElement
                 .GetProperty("errors")
                 .GetProperty("dataDesejadaInstalacao")[0]
@@ -135,6 +157,37 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Fact]
+    public async Task AgregaViolacoesDeTiposDiferentesNoMesmoErrors()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(Rota, new
+        {
+            cpfCliente = "111.111.111-11",          // digitos repetidos
+            nomeCliente = "Maria Silva",
+            emailCliente = "invalido",              // sem @
+            dataDesejadaInstalacao = "2026-08-08",  // sabado
+            itens = new[] { new { descricao = "Roteador", quantidade = 0, valorUnitario = 100.00m } },
+            valorTotal = 200.00m,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        var erros = corpo.RootElement.GetProperty("errors");
+
+        Assert.Equal("CPF inválido.", erros.GetProperty("cpfCliente")[0].GetString());
+        Assert.Equal("E-mail inválido.", erros.GetProperty("emailCliente")[0].GetString());
+        Assert.Equal(
+            "A data de instalação deve cair em um dia útil.",
+            erros.GetProperty("dataDesejadaInstalacao")[0].GetString());
+        Assert.Equal(
+            "A quantidade deve ser maior que zero.",
+            erros.GetProperty("itens[0].quantidade")[0].GetString());
+    }
+
+    [Fact]
     public async Task RejeitaCorpoVazioReportandoTodosOsCamposObrigatorios()
     {
         using var factory = new ApiFactory();
@@ -147,7 +200,7 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(resposta);
         var erros = corpo.RootElement.GetProperty("errors");
 
-        Assert.Equal("Campo obrigatório.", erros.GetProperty("documentoCliente")[0].GetString());
+        Assert.Equal("Campo obrigatório.", erros.GetProperty("cpfCliente")[0].GetString());
         Assert.Equal("Campo obrigatório.", erros.GetProperty("nomeCliente")[0].GetString());
         Assert.Equal("Campo obrigatório.", erros.GetProperty("emailCliente")[0].GetString());
         Assert.Equal("Campo obrigatório.", erros.GetProperty("dataDesejadaInstalacao")[0].GetString());
@@ -156,7 +209,7 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Theory]
-    [InlineData("{ \"documentoCliente\": ")]                       // corpo truncado
+    [InlineData("{ \"cpfCliente\": ")]                             // corpo truncado
     [InlineData("{ \"dataDesejadaInstalacao\": \"nao-e-data\" }")]  // valor nao parseavel
     public async Task RejeitaJsonMalformadoComStatus400(string json)
     {
@@ -196,16 +249,20 @@ public class SolicitacoesVendaEndpointTests
     }
 
     /// <summary>
-    /// 2026-07-29T02:00:00Z ainda e 28/07 as 23h em Sao Paulo, entao 2026-07-29
-    /// e um dia futuro para o vendedor brasileiro e deve ser aceito.
+    /// 2026-07-29T02:00:00Z ainda e terca 28/07 as 23h em Sao Paulo. Contando a
+    /// partir de terca 28, o 5o dia util e terca 04/08 (qua 29 = 1, qui 30 = 2,
+    /// sex 31 = 3, seg 03 = 4, ter 04 = 5). Em UTC o servidor veria quarta 29 e o
+    /// 5o dia util seria quarta 05/08, rejeitando 04/08. E isso que o teste
+    /// discrimina.
     /// </summary>
     [Fact]
     public async Task HojeSegueOCalendarioDeSaoPauloENaoOUtc()
     {
-        using var factory = new ApiFactory(new DateTimeOffset(2026, 7, 29, 2, 0, 0, TimeSpan.Zero));
+        using var factory = new ApiFactory(
+            new DateTimeOffset(2026, 7, 29, 2, 0, 0, TimeSpan.Zero));
         using var client = factory.CreateClient();
 
-        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-07-29"));
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-08-04"));
 
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
     }
@@ -227,7 +284,7 @@ public class SolicitacoesVendaEndpointTests
         using var corpo = await LerJsonAsync(segunda);
         Assert.Equal("Solicitação duplicada", corpo.RootElement.GetProperty("title").GetString());
         Assert.Equal(
-            "Já existe uma solicitação de venda para o documento 52998224725.",
+            "Já existe uma solicitação de venda para o CPF ***.982.247-**.",
             corpo.RootElement.GetProperty("detail").GetString());
     }
 
@@ -237,37 +294,55 @@ public class SolicitacoesVendaEndpointTests
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
+        await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-25"));
 
-        var segunda = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "52998224725"));
+        var segunda = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "52998224725"));
 
         Assert.Equal(HttpStatusCode.Conflict, segunda.StatusCode);
     }
 
     [Fact]
-    public async Task AceitaSolicitacoesDeDocumentosDiferentes()
+    public async Task AceitaSolicitacoesDeCpfsDiferentes()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        var cpf = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
-        var outroCpf = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "111.444.777-35"));
-        var cnpj = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "11.222.333/0001-81"));
+        var cpf = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-25"));
+        var outroCpf = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "111.444.777-35"));
 
         Assert.Equal(HttpStatusCode.Created, cpf.StatusCode);
         Assert.Equal(HttpStatusCode.Created, outroCpf.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, cnpj.StatusCode);
     }
 
     [Fact]
-    public async Task DocumentoInvalidoRetorna400MesmoQuandoJaExisteSolicitacao()
+    public async Task RejeitaCnpjComStatus400()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-25"));
+        var resposta = await client.PostAsJsonAsync(
+            Rota, CorpoValido(cpf: "11.222.333/0001-81"));
 
-        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(documento: "529.982.247-2"));
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        Assert.Equal(
+            "CPF inválido.",
+            corpo.RootElement
+                .GetProperty("errors")
+                .GetProperty("cpfCliente")[0]
+                .GetString());
+    }
+
+    [Fact]
+    public async Task CpfInvalidoRetorna400MesmoQuandoJaExisteSolicitacao()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-25"));
+
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(cpf: "529.982.247-2"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
     }

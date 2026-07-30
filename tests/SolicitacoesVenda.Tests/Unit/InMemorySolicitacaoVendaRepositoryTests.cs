@@ -5,9 +5,9 @@ namespace SolicitacoesVenda.Tests.Unit;
 
 public class InMemorySolicitacaoVendaRepositoryTests
 {
-    private static SolicitacaoVenda Solicitacao(string documentoNormalizado) => new(
+    private static SolicitacaoVenda Solicitacao(string cpfNormalizado) => new(
         Id: Guid.NewGuid(),
-        DocumentoCliente: documentoNormalizado,
+        CpfCliente: cpfNormalizado,
         NomeCliente: "Maria Silva",
         EmailCliente: "maria@exemplo.com",
         DataDesejadaInstalacao: new DateOnly(2026, 9, 15),
@@ -15,7 +15,7 @@ public class InMemorySolicitacaoVendaRepositoryTests
         ValorTotal: 200.00m);
 
     [Fact]
-    public void AceitaAPrimeiraSolicitacaoDeUmDocumento()
+    public void AceitaAPrimeiraSolicitacaoDeUmCpf()
     {
         var repositorio = new InMemorySolicitacaoVendaRepository();
 
@@ -23,7 +23,7 @@ public class InMemorySolicitacaoVendaRepositoryTests
     }
 
     [Fact]
-    public void RejeitaSegundaSolicitacaoDoMesmoDocumento()
+    public void RejeitaSegundaSolicitacaoDoMesmoCpf()
     {
         var repositorio = new InMemorySolicitacaoVendaRepository();
         repositorio.TryAdicionar(Solicitacao("52998224725"));
@@ -32,13 +32,13 @@ public class InMemorySolicitacaoVendaRepositoryTests
     }
 
     [Fact]
-    public void AceitaDocumentosDiferentes()
+    public void AceitaCpfsDiferentes()
     {
         var repositorio = new InMemorySolicitacaoVendaRepository();
         repositorio.TryAdicionar(Solicitacao("52998224725"));
 
         Assert.True(repositorio.TryAdicionar(Solicitacao("11144477735")));
-        Assert.True(repositorio.TryAdicionar(Solicitacao("11222333000181")));
+        Assert.True(repositorio.TryAdicionar(Solicitacao("12345678909")));
     }
 
     [Fact]
