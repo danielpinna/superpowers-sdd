@@ -103,4 +103,211 @@ public class SolicitacaoVendaValidatorTests
         Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
         Assert.Equal(3, erros.Count);
     }
+
+    [Fact]
+    public void DataAusenteEhObrigatoria()
+    {
+        var erros = Validar(RequisicaoValida() with { DataDesejadaInstalacao = null });
+
+        Assert.Equal(["Campo obrigatório."], erros["dataDesejadaInstalacao"]);
+    }
+
+    [Fact]
+    public void DataNoPassadoEhRejeitada()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            DataDesejadaInstalacao = Hoje.AddDays(-1),
+        });
+
+        Assert.Equal(
+            ["A data desejada de instalação deve ser futura."],
+            erros["dataDesejadaInstalacao"]);
+    }
+
+    [Fact]
+    public void DataDeHojeEhRejeitada()
+    {
+        var erros = Validar(RequisicaoValida() with { DataDesejadaInstalacao = Hoje });
+
+        Assert.Equal(
+            ["A data desejada de instalação deve ser futura."],
+            erros["dataDesejadaInstalacao"]);
+    }
+
+    [Fact]
+    public void DataDeAmanhaEhAceita()
+    {
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with { DataDesejadaInstalacao = Hoje.AddDays(1) },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void ListaDeItensAusenteExigeAoMenosUmItem()
+    {
+        var erros = Validar(RequisicaoValida() with { Itens = null });
+
+        Assert.Equal(["Informe ao menos um item."], erros["itens"]);
+    }
+
+    [Fact]
+    public void ListaDeItensVaziaExigeAoMenosUmItem()
+    {
+        var erros = Validar(RequisicaoValida() with { Itens = [] });
+
+        Assert.Equal(["Informe ao menos um item."], erros["itens"]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void DescricaoDoItemEhObrigatoria(string? descricao)
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest(descricao, 2, 100.00m)],
+        });
+
+        Assert.Equal(["Campo obrigatório."], erros["itens[0].descricao"]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void QuantidadeDoItemDeveSerMaiorQueZero(int? quantidade)
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest("Roteador", quantidade, 100.00m)],
+        });
+
+        Assert.Equal(
+            ["A quantidade deve ser maior que zero."],
+            erros["itens[0].quantidade"]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void ValorUnitarioDoItemDeveSerMaiorQueZero(int? valorUnitario)
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest("Roteador", 2, valorUnitario)],
+        });
+
+        Assert.Equal(
+            ["O valor unitário deve ser maior que zero."],
+            erros["itens[0].valorUnitario"]);
+    }
+
+    [Fact]
+    public void ViolacaoEmItemUsaOIndiceCorreto()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens =
+            [
+                new ItemRequest("Roteador", 2, 100.00m),
+                new ItemRequest("Cabo", 0, 25.00m),
+            ],
+            ValorTotal = 225.00m,
+        });
+
+        Assert.Equal(
+            ["A quantidade deve ser maior que zero."],
+            erros["itens[1].quantidade"]);
+        Assert.Single(erros);
+    }
+
+    [Fact]
+    public void ValorTotalAusenteEhObrigatorio()
+    {
+        var erros = Validar(RequisicaoValida() with { ValorTotal = null });
+
+        Assert.Equal(["Campo obrigatório."], erros["valorTotal"]);
+    }
+
+    [Fact]
+    public void ValorTotalDivergenteEhRejeitado()
+    {
+        var erros = Validar(RequisicaoValida() with { ValorTotal = 199.99m });
+
+        Assert.Equal(
+            ["Não corresponde à soma dos itens (esperado 200,00)."],
+            erros["valorTotal"]);
+    }
+
+    [Fact]
+    public void ValorTotalSomaVariosItens()
+    {
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with
+            {
+                Itens =
+                [
+                    new ItemRequest("Roteador", 2, 100.00m),
+                    new ItemRequest("Cabo", 3, 16.50m),
+                ],
+                ValorTotal = 249.50m,
+            },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void ValorTotalNaoEhComparadoQuandoAlgumItemEhInvalido()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest("Roteador", 0, 100.00m)],
+            ValorTotal = 999.00m,
+        });
+
+        Assert.False(erros.ContainsKey("valorTotal"));
+        Assert.Equal(
+            ["A quantidade deve ser maior que zero."],
+            erros["itens[0].quantidade"]);
+    }
+
+    [Fact]
+    public void ValorTotalAusenteEhReportadoMesmoComItemInvalido()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest("Roteador", 0, 100.00m)],
+            ValorTotal = null,
+        });
+
+        Assert.Equal(["Campo obrigatório."], erros["valorTotal"]);
+    }
+
+    [Fact]
+    public void AgregaViolacoesDeTodasAsRegras()
+    {
+        var erros = Validar(new SolicitacaoVendaRequest(
+            DocumentoCliente: "111.111.111-11",
+            NomeCliente: null,
+            EmailCliente: "invalido",
+            DataDesejadaInstalacao: Hoje,
+            Itens: [],
+            ValorTotal: null));
+
+        Assert.Equal(["CPF ou CNPJ inválido."], erros["documentoCliente"]);
+        Assert.Equal(["Campo obrigatório."], erros["nomeCliente"]);
+        Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
+        Assert.Equal(
+            ["A data desejada de instalação deve ser futura."],
+            erros["dataDesejadaInstalacao"]);
+        Assert.Equal(["Informe ao menos um item."], erros["itens"]);
+        Assert.Equal(["Campo obrigatório."], erros["valorTotal"]);
+        Assert.Equal(6, erros.Count);
+    }
 }

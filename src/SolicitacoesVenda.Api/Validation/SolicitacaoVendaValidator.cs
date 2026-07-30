@@ -1,3 +1,4 @@
+using System.Globalization;
 using SolicitacoesVenda.Api.Contracts;
 using SolicitacoesVenda.Api.Domain;
 
@@ -18,6 +19,9 @@ public static class SolicitacaoVendaValidator
         ValidarDocumento(request.DocumentoCliente, resultado);
         ValidarTextoObrigatorio(request.NomeCliente, "nomeCliente", resultado);
         ValidarEmail(request.EmailCliente, resultado);
+        ValidarData(request.DataDesejadaInstalacao, hoje, resultado);
+        var itensValidos = ValidarItens(request.Itens, resultado);
+        ValidarValorTotal(request.ValorTotal, request.Itens, itensValidos, resultado);
 
         return resultado;
     }
@@ -81,4 +85,104 @@ public static class SolicitacaoVendaValidator
 
         return posicaoPonto > 0 && posicaoPonto < dominio.Length - 1;
     }
+
+    private static void ValidarData(DateOnly? data, DateOnly hoje, ValidationResult resultado)
+    {
+        if (data is null)
+        {
+            resultado.Adicionar("dataDesejadaInstalacao", CampoObrigatorio);
+            return;
+        }
+
+        if (data.Value <= hoje)
+        {
+            resultado.Adicionar(
+                "dataDesejadaInstalacao",
+                "A data desejada de instalação deve ser futura.");
+        }
+    }
+
+    /// <summary>
+    /// Valida cada item e devolve <c>true</c> quando a lista tem ao menos um item
+    /// e nenhum deles apresentou violacao — condicao para que a soma seja confiavel.
+    /// </summary>
+    private static bool ValidarItens(IReadOnlyList<ItemRequest>? itens, ValidationResult resultado)
+    {
+        if (itens is null || itens.Count == 0)
+        {
+            resultado.Adicionar("itens", "Informe ao menos um item.");
+            return false;
+        }
+
+        var todosValidos = true;
+
+        for (var i = 0; i < itens.Count; i++)
+        {
+            var item = itens[i];
+            var prefixo = $"itens[{i}]";
+
+            if (string.IsNullOrWhiteSpace(item.Descricao))
+            {
+                resultado.Adicionar($"{prefixo}.descricao", CampoObrigatorio);
+                todosValidos = false;
+            }
+
+            if (item.Quantidade is null || item.Quantidade.Value < 1)
+            {
+                resultado.Adicionar($"{prefixo}.quantidade", "A quantidade deve ser maior que zero.");
+                todosValidos = false;
+            }
+
+            if (item.ValorUnitario is null || item.ValorUnitario.Value <= 0m)
+            {
+                resultado.Adicionar($"{prefixo}.valorUnitario", "O valor unitário deve ser maior que zero.");
+                todosValidos = false;
+            }
+        }
+
+        return todosValidos;
+    }
+
+    private static void ValidarValorTotal(
+        decimal? valorTotal,
+        IReadOnlyList<ItemRequest>? itens,
+        bool itensValidos,
+        ValidationResult resultado)
+    {
+        if (valorTotal is null)
+        {
+            resultado.Adicionar("valorTotal", CampoObrigatorio);
+            return;
+        }
+
+        if (!itensValidos || itens is null)
+        {
+            return;
+        }
+
+        var soma = SomarItens(itens);
+
+        if (Arredondar(valorTotal.Value) != soma)
+        {
+            var esperado = soma.ToString("N2", CultureInfo.GetCultureInfo("pt-BR"));
+            resultado.Adicionar(
+                "valorTotal",
+                $"Não corresponde à soma dos itens (esperado {esperado}).");
+        }
+    }
+
+    private static decimal SomarItens(IReadOnlyList<ItemRequest> itens)
+    {
+        var soma = 0m;
+
+        foreach (var item in itens)
+        {
+            soma += Arredondar(item.Quantidade!.Value * item.ValorUnitario!.Value);
+        }
+
+        return Arredondar(soma);
+    }
+
+    private static decimal Arredondar(decimal valor) =>
+        Math.Round(valor, 2, MidpointRounding.AwayFromZero);
 }
