@@ -81,6 +81,12 @@ public class SolicitacaoVendaValidatorTests
     [InlineData("maria@exemplo.")]
     [InlineData("maria @exemplo.com")]
     [InlineData("maria@@exemplo.com")]
+    [InlineData("maria\n@exemplo.com")]
+    [InlineData("maria@exemplo.com\r\n")]
+    [InlineData("maria\t@exemplo.com")]
+    [InlineData("maria\v@exemplo.com")]
+    [InlineData("maria\f@exemplo.com")]
+    [InlineData("maria\u00a0@exemplo.com")]
     public void EmailComFormatoInvalidoEhRejeitado(string email)
     {
         var erros = Validar(RequisicaoValida() with { EmailCliente = email });
@@ -224,6 +230,164 @@ public class SolicitacaoVendaValidatorTests
             ["A quantidade deve ser maior que zero."],
             erros["itens[1].quantidade"]);
         Assert.Single(erros);
+    }
+
+    [Fact]
+    public void ItemNuloEhReportadoComoCampoObrigatorio()
+    {
+        var erros = Validar(RequisicaoValida() with { Itens = [null] });
+
+        Assert.Equal(["Campo obrigatório."], erros["itens[0]"]);
+    }
+
+    [Fact]
+    public void ItemNuloNaoInterrompeValidacaoDosDemaisItens()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [null, new ItemRequest("Cabo", 0, 25.00m)],
+        });
+
+        Assert.Equal(["Campo obrigatório."], erros["itens[0]"]);
+        Assert.Equal(
+            ["A quantidade deve ser maior que zero."],
+            erros["itens[1].quantidade"]);
+    }
+
+    [Fact]
+    public void ValorUnitarioAcimaDoLimiteEhRejeitado()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest("Roteador", 2, 1_000_000_000.01m)],
+        });
+
+        Assert.Equal(
+            ["O valor unitário deve estar entre 0,01 e 1.000.000.000,00."],
+            erros["itens[0].valorUnitario"]);
+    }
+
+    [Fact]
+    public void ValorUnitarioNoLimiteEhAceito()
+    {
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with
+            {
+                Itens = [new ItemRequest("Roteador", 1, 1_000_000_000m)],
+                ValorTotal = 1_000_000_000m,
+            },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void QuantidadeAcimaDoLimiteEhRejeitada()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest("Roteador", 1_000_001, 100.00m)],
+        });
+
+        Assert.Equal(
+            ["A quantidade deve estar entre 1 e 1.000.000."],
+            erros["itens[0].quantidade"]);
+    }
+
+    [Fact]
+    public void QuantidadeNoLimiteEhAceita()
+    {
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with
+            {
+                Itens = [new ItemRequest("Roteador", 1_000_000, 1.00m)],
+                ValorTotal = 1_000_000m,
+            },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void SomaMaximaNaoEstouraODecimal()
+    {
+        var itens = Enumerable
+            .Repeat<ItemRequest?>(new ItemRequest("Roteador", 1_000_000, 1_000_000_000m), 100)
+            .ToArray();
+
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with { Itens = itens, ValorTotal = 1e17m },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void MaisDeCemItensEhRejeitadoSemErrosPorItem()
+    {
+        var itens = Enumerable
+            .Repeat<ItemRequest?>(new ItemRequest(null, 0, 0m), 101)
+            .ToArray();
+
+        var erros = Validar(RequisicaoValida() with { Itens = itens });
+
+        Assert.Equal(["Informe no máximo 100 itens."], erros["itens"]);
+        Assert.Single(erros);
+    }
+
+    [Fact]
+    public void CemItensAindaEhAceito()
+    {
+        var itens = Enumerable
+            .Repeat<ItemRequest?>(new ItemRequest("Cabo", 1, 1.00m), 100)
+            .ToArray();
+
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with { Itens = itens, ValorTotal = 100.00m },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void NomeAcimaDe200CaracteresEhRejeitado()
+    {
+        var erros = Validar(RequisicaoValida() with { NomeCliente = new string('a', 201) });
+
+        Assert.Equal(["O nome deve ter no máximo 200 caracteres."], erros["nomeCliente"]);
+    }
+
+    [Fact]
+    public void NomeCom200CaracteresEhAceito()
+    {
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with { NomeCliente = new string('a', 200) },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void EmailAcimaDe254CaracteresEhRejeitado()
+    {
+        var email = new string('a', 250) + "@exemplo.com";
+
+        var erros = Validar(RequisicaoValida() with { EmailCliente = email });
+
+        Assert.Equal(["O e-mail deve ter no máximo 254 caracteres."], erros["emailCliente"]);
+    }
+
+    [Fact]
+    public void DescricaoAcimaDe300CaracteresEhRejeitada()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            Itens = [new ItemRequest(new string('a', 301), 2, 100.00m)],
+        });
+
+        Assert.Equal(
+            ["A descrição deve ter no máximo 300 caracteres."],
+            erros["itens[0].descricao"]);
     }
 
     [Fact]

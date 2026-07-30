@@ -1,7 +1,9 @@
 # Solicitações de Venda
 
 API REST para o vendedor registrar solicitações de venda. Armazenamento em
-memória — os dados são perdidos quando o processo termina.
+memória — os dados são perdidos quando o processo termina. As solicitações
+registradas nunca são removidas: a memória cresce durante toda a vida do
+processo, então isto não é adequado para uso em produção sem persistência real.
 
 Design: `docs/superpowers/specs/2026-07-29-solicitacoes-venda-design.md`
 
@@ -47,3 +49,18 @@ Respostas:
 - A data de instalação precisa ser futura — hoje não vale
 - O valor total precisa bater com a soma de `quantidade × valorUnitario` dos itens
 - Um documento pode ter no máximo uma solicitação registrada
+
+Limites de tamanho:
+
+- `itens`: no máximo 100 itens — acima disso só esse erro é reportado, sem os
+  erros por item
+- `nomeCliente`: no máximo 200 caracteres
+- `emailCliente`: no máximo 254 caracteres
+- `itens[i].descricao`: no máximo 300 caracteres
+- `itens[i].quantidade`: entre 1 e 1.000.000
+- `itens[i].valorUnitario`: entre 0,01 e 1.000.000.000,00
+
+Um corpo que não pode ser lido (JSON malformado, tipo trocado, número fora da
+faixa) também retorna `400` em `application/problem+json`, com o título
+`Solicitação inválida` e um `detail` explicando o problema — sem nome de exceção
+nem pilha, em qualquer ambiente.

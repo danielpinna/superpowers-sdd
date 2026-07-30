@@ -12,12 +12,21 @@ public static class SolicitacaoVendaValidator
 {
     internal const string CampoObrigatorio = "Campo obrigatório.";
 
+    // Limites de tamanho: sem eles um corpo grande vira amplificacao de resposta,
+    // e valores enormes estouram o decimal na soma.
+    internal const int MaximoDeItens = 100;
+    internal const int TamanhoMaximoDoNome = 200;
+    internal const int TamanhoMaximoDoEmail = 254;
+    internal const int TamanhoMaximoDaDescricao = 300;
+    internal const int QuantidadeMaxima = 1_000_000;
+    internal const decimal ValorUnitarioMaximo = 1_000_000_000m;
+
     public static ValidationResult Validate(SolicitacaoVendaRequest request, DateOnly hoje)
     {
         var resultado = new ValidationResult();
 
         ValidarDocumento(request.DocumentoCliente, resultado);
-        ValidarTextoObrigatorio(request.NomeCliente, "nomeCliente", resultado);
+        ValidarNome(request.NomeCliente, resultado);
         ValidarEmail(request.EmailCliente, resultado);
         ValidarData(request.DataDesejadaInstalacao, hoje, resultado);
         var itensValidos = ValidarItens(request.Itens, resultado);
@@ -40,11 +49,19 @@ public static class SolicitacaoVendaValidator
         }
     }
 
-    private static void ValidarTextoObrigatorio(string? valor, string campo, ValidationResult resultado)
+    private static void ValidarNome(string? nome, ValidationResult resultado)
     {
-        if (string.IsNullOrWhiteSpace(valor))
+        if (string.IsNullOrWhiteSpace(nome))
         {
-            resultado.Adicionar(campo, CampoObrigatorio);
+            resultado.Adicionar("nomeCliente", CampoObrigatorio);
+            return;
+        }
+
+        if (nome.Length > TamanhoMaximoDoNome)
+        {
+            resultado.Adicionar(
+                "nomeCliente",
+                $"O nome deve ter no máximo {TamanhoMaximoDoNome} caracteres.");
         }
     }
 
@@ -53,6 +70,14 @@ public static class SolicitacaoVendaValidator
         if (string.IsNullOrWhiteSpace(email))
         {
             resultado.Adicionar("emailCliente", CampoObrigatorio);
+            return;
+        }
+
+        if (email.Length > TamanhoMaximoDoEmail)
+        {
+            resultado.Adicionar(
+                "emailCliente",
+                $"O e-mail deve ter no máximo {TamanhoMaximoDoEmail} caracteres.");
             return;
         }
 
@@ -69,9 +94,14 @@ public static class SolicitacaoVendaValidator
     /// </summary>
     private static bool EhFormatoDeEmailValido(string email)
     {
-        if (email.AsSpan().ContainsAny(' ', '\t'))
+        // Qualquer espaco em branco invalida — inclusive CR/LF, que sao o vetor
+        // classico de injecao de cabecalho caso um dia exista notificacao.
+        foreach (var caractere in email)
         {
-            return false;
+            if (char.IsWhiteSpace(caractere))
+            {
+                return false;
+            }
         }
 
         var posicaoArroba = email.IndexOf('@');
@@ -106,11 +136,19 @@ public static class SolicitacaoVendaValidator
     /// Valida cada item e devolve <c>true</c> quando a lista tem ao menos um item
     /// e nenhum deles apresentou violacao — condicao para que a soma seja confiavel.
     /// </summary>
-    private static bool ValidarItens(IReadOnlyList<ItemRequest>? itens, ValidationResult resultado)
+    private static bool ValidarItens(IReadOnlyList<ItemRequest?>? itens, ValidationResult resultado)
     {
         if (itens is null || itens.Count == 0)
         {
             resultado.Adicionar("itens", "Informe ao menos um item.");
+            return false;
+        }
+
+        // Acima do teto nao entramos no laco: emitir tres erros por item seria
+        // amplificar a resposta para o tamanho do ataque.
+        if (itens.Count > MaximoDeItens)
+        {
+            resultado.Adicionar("itens", $"Informe no máximo {MaximoDeItens} itens.");
             return false;
         }
 
@@ -121,9 +159,24 @@ public static class SolicitacaoVendaValidator
             var item = itens[i];
             var prefixo = $"itens[{i}]";
 
+            // `[null]` e JSON valido: a anulabilidade do C# nao existe em runtime.
+            if (item is null)
+            {
+                resultado.Adicionar(prefixo, CampoObrigatorio);
+                todosValidos = false;
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(item.Descricao))
             {
                 resultado.Adicionar($"{prefixo}.descricao", CampoObrigatorio);
+                todosValidos = false;
+            }
+            else if (item.Descricao.Length > TamanhoMaximoDaDescricao)
+            {
+                resultado.Adicionar(
+                    $"{prefixo}.descricao",
+                    $"A descrição deve ter no máximo {TamanhoMaximoDaDescricao} caracteres.");
                 todosValidos = false;
             }
 
@@ -132,10 +185,24 @@ public static class SolicitacaoVendaValidator
                 resultado.Adicionar($"{prefixo}.quantidade", "A quantidade deve ser maior que zero.");
                 todosValidos = false;
             }
+            else if (item.Quantidade.Value > QuantidadeMaxima)
+            {
+                resultado.Adicionar(
+                    $"{prefixo}.quantidade",
+                    "A quantidade deve estar entre 1 e 1.000.000.");
+                todosValidos = false;
+            }
 
             if (item.ValorUnitario is null || item.ValorUnitario.Value <= 0m)
             {
                 resultado.Adicionar($"{prefixo}.valorUnitario", "O valor unitário deve ser maior que zero.");
+                todosValidos = false;
+            }
+            else if (item.ValorUnitario.Value > ValorUnitarioMaximo)
+            {
+                resultado.Adicionar(
+                    $"{prefixo}.valorUnitario",
+                    "O valor unitário deve estar entre 0,01 e 1.000.000.000,00.");
                 todosValidos = false;
             }
         }
@@ -145,7 +212,7 @@ public static class SolicitacaoVendaValidator
 
     private static void ValidarValorTotal(
         decimal? valorTotal,
-        IReadOnlyList<ItemRequest>? itens,
+        IReadOnlyList<ItemRequest?>? itens,
         bool itensValidos,
         ValidationResult resultado)
     {
@@ -162,7 +229,7 @@ public static class SolicitacaoVendaValidator
 
         var soma = SomarItens(itens);
 
-        if (Arredondar(valorTotal.Value) != soma)
+        if (Dinheiro.Arredondar(valorTotal.Value) != soma)
         {
             var esperado = soma.ToString("N2", CultureInfo.GetCultureInfo("pt-BR"));
             resultado.Adicionar(
@@ -171,18 +238,26 @@ public static class SolicitacaoVendaValidator
         }
     }
 
-    private static decimal SomarItens(IReadOnlyList<ItemRequest> itens)
+    /// <summary>
+    /// So e chamado quando todos os itens passaram na validacao, entao os limites
+    /// ja garantem que a soma cabe folgadamente num <c>decimal</c>: no maximo
+    /// 100 x 1.000.000 x 1.000.000.000 = 1e17.
+    /// </summary>
+    private static decimal SomarItens(IReadOnlyList<ItemRequest?> itens)
     {
         var soma = 0m;
 
         foreach (var item in itens)
         {
-            soma += Arredondar(item.Quantidade!.Value * item.ValorUnitario!.Value);
+            if (item?.Quantidade is not { } quantidade ||
+                item.ValorUnitario is not { } valorUnitario)
+            {
+                continue;
+            }
+
+            soma += Dinheiro.Arredondar(quantidade * valorUnitario);
         }
 
-        return Arredondar(soma);
+        return Dinheiro.Arredondar(soma);
     }
-
-    private static decimal Arredondar(decimal valor) =>
-        Math.Round(valor, 2, MidpointRounding.AwayFromZero);
 }

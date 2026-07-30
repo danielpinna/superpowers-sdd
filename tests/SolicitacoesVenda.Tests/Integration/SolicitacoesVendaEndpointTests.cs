@@ -155,18 +155,59 @@ public class SolicitacoesVendaEndpointTests
         Assert.Equal("Campo obrigatório.", erros.GetProperty("valorTotal")[0].GetString());
     }
 
-    [Fact]
-    public async Task RejeitaJsonMalformadoComStatus400()
+    [Theory]
+    [InlineData("{ \"documentoCliente\": ")]                       // corpo truncado
+    [InlineData("{ \"dataDesejadaInstalacao\": \"nao-e-data\" }")]  // valor nao parseavel
+    public async Task RejeitaJsonMalformadoComStatus400(string json)
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        using var conteudo = new StringContent(
-            "{ \"documentoCliente\": ", Encoding.UTF8, "application/json");
+        using var conteudo = new StringContent(json, Encoding.UTF8, "application/json");
 
         var resposta = await client.PostAsync(Rota, conteudo);
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+        Assert.Equal("application/problem+json", resposta.Content.Headers.ContentType?.MediaType);
+
+        var texto = await resposta.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("exception", texto, StringComparison.OrdinalIgnoreCase);
+
+        using var corpo = JsonDocument.Parse(texto);
+        Assert.Equal("Solicitação inválida", corpo.RootElement.GetProperty("title").GetString());
+        Assert.Equal(400, corpo.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal(
+            "Não foi possível ler o corpo da requisição. Verifique se o JSON está bem formado e se os valores têm o tipo esperado.",
+            corpo.RootElement.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task ValorTotalEhArmazenadoArredondadoEmDuasCasas()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(valorTotal: 200.004m));
+
+        Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        Assert.Equal(200.00m, corpo.RootElement.GetProperty("valorTotal").GetDecimal());
+    }
+
+    /// <summary>
+    /// 2026-07-29T02:00:00Z ainda e 28/07 as 23h em Sao Paulo, entao 2026-07-29
+    /// e um dia futuro para o vendedor brasileiro e deve ser aceito.
+    /// </summary>
+    [Fact]
+    public async Task HojeSegueOCalendarioDeSaoPauloENaoOUtc()
+    {
+        using var factory = new ApiFactory(new DateTimeOffset(2026, 7, 29, 2, 0, 0, TimeSpan.Zero));
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-07-29"));
+
+        Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
     }
 
     [Fact]
