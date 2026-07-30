@@ -170,6 +170,12 @@ verificadores fecham matematicamente.
 **Validação de itens não interrompe a validação dos demais campos** — todas as
 regras rodam e o resultado é agregado.
 
+**A comparação do `valorTotal` com a soma só acontece quando a lista de itens tem
+ao menos um item e todos passaram na validação.** Se algum item é inválido, a soma
+não é confiável e o erro dos itens já explica o problema — reportar também uma
+divergência de total seria ruído. `valorTotal` ausente continua sendo reportado
+como obrigatório em qualquer cenário.
+
 ## Duplicidade
 
 Uma solicitação é duplicada quando já existe outra com o **mesmo documento
