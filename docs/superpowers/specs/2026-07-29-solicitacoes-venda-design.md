@@ -2,6 +2,23 @@
 
 Data: 2026-07-29
 
+## Histórico de mudanças
+
+**2026-07-30 — mudança de regras de negócio.** Duas alterações no contrato:
+
+1. **CNPJ deixou de ser aceito.** Só CPF. O campo `documentoCliente` foi renomeado
+   para `cpfCliente` em requisição, resposta e chaves de erro, e a propriedade
+   `SolicitacaoVenda.DocumentoCliente` do registro de domínio virou `CpfCliente`.
+   `Domain/Documento` e `Validation/CpfCnpj` foram colapsados em `Domain/Cpf` — a
+   separação entre normalizar e validar existia porque a normalização era
+   compartilhada entre dois validadores, e esse motivo deixou de existir.
+2. **A data de instalação passou a exigir 5 dias úteis de antecedência** e a cair
+   ela mesma em dia útil. A regra anterior ("estritamente maior que hoje") foi
+   removida por redundância.
+
+Estas são mudanças **incompatíveis** com a versão anterior: um cliente que envie
+`documentoCliente` receberá `"Campo obrigatório."` em `cpfCliente`.
+
 ## Objetivo
 
 Expor um endpoint REST que permita ao vendedor registrar uma solicitação de venda,
@@ -30,18 +47,20 @@ src/SolicitacoesVenda.Api/
   Domain/
     SolicitacaoVenda.cs
     ItemSolicitacao.cs
-    Documento.cs
+    Cpf.cs
+    DiasUteis.cs
     Dinheiro.cs
   Validation/
-    CpfCnpj.cs
     SolicitacaoVendaValidator.cs
     ValidationResult.cs
   Storage/
     ISolicitacaoVendaRepository.cs
     InMemorySolicitacaoVendaRepository.cs
 tests/SolicitacoesVenda.Tests/
-  Unit/CpfCnpjTests.cs
+  Unit/CpfTests.cs
+  Unit/DiasUteisTests.cs
   Unit/SolicitacaoVendaValidatorTests.cs
+  Unit/InMemorySolicitacaoVendaRepositoryTests.cs
   Integration/SolicitacoesVendaEndpointTests.cs
   Integration/EntradaHostilTests.cs
 ```
@@ -49,13 +68,15 @@ tests/SolicitacoesVenda.Tests/
 Cada unidade tem um propósito único e uma responsabilidade que não se sobrepõe às
 demais:
 
-- `Documento` normaliza (remove tudo que não é dígito) e é o tipo que carrega o
-  documento pelo sistema. Única fonte de normalização.
-- `CpfCnpj` decide se um documento já normalizado é válido (dígitos verificadores).
-  Função pura, sem estado.
+- `Cpf` sabe o que é um CPF: normaliza (remove tudo que não é dígito) e valida os
+  dígitos verificadores. Única fonte de normalização e de verdade sobre validade.
+  Sem estado.
+- `DiasUteis` é calendário puro: reconhece dia útil e avança N dias úteis a partir
+  de uma data. Não conhece regra de negócio nem relógio.
+- `Dinheiro` é a única fonte de arredondamento monetário.
 - `SolicitacaoVendaValidator` aplica as regras de negócio e agrega as violações.
 - `ISolicitacaoVendaRepository` guarda e detecta duplicidade.
-- O endpoint orquestra os quatro e traduz o resultado para HTTP.
+- O endpoint orquestra e traduz o resultado para HTTP.
 
 ## Contrato
 
@@ -65,7 +86,7 @@ demais:
 
 ```json
 {
-  "documentoCliente": "529.982.247-25",
+  "cpfCliente": "529.982.247-25",
   "nomeCliente": "Maria Silva",
   "emailCliente": "maria@exemplo.com",
   "dataDesejadaInstalacao": "2026-09-15",
@@ -89,7 +110,7 @@ no corpo.
 ```json
 {
   "id": "b3f1c0de-0000-4000-8000-000000000000",
-  "documentoCliente": "52998224725",
+  "cpfCliente": "52998224725",
   "nomeCliente": "Maria Silva",
   "emailCliente": "maria@exemplo.com",
   "dataDesejadaInstalacao": "2026-09-15",
@@ -100,7 +121,7 @@ no corpo.
 }
 ```
 
-O documento retorna normalizado (somente dígitos).
+O CPF retorna normalizado (somente dígitos).
 
 ### Resposta 400 Bad Request
 
@@ -113,8 +134,10 @@ problema.
   "title": "Solicitação inválida",
   "status": 400,
   "errors": {
-    "documentoCliente": ["CPF ou CNPJ inválido."],
-    "dataDesejadaInstalacao": ["A data desejada de instalação deve ser futura."],
+    "cpfCliente": ["CPF inválido."],
+    "dataDesejadaInstalacao": [
+      "A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026)."
+    ],
     "valorTotal": ["Não corresponde à soma dos itens (esperado 250,00)."]
   }
 }
@@ -148,7 +171,7 @@ nome de exceção ou pilha.
 {
   "title": "Solicitação duplicada",
   "status": 409,
-  "detail": "Já existe uma solicitação de venda para o documento 52998224725."
+  "detail": "Já existe uma solicitação de venda para o CPF 52998224725."
 }
 ```
 
@@ -156,10 +179,10 @@ nome de exceção ou pilha.
 
 | Campo | Regra | Mensagem |
 |---|---|---|
-| `documentoCliente` | obrigatório; após normalização, CPF (11 dígitos) ou CNPJ (14 dígitos) com dígitos verificadores válidos | `Campo obrigatório.` / `CPF ou CNPJ inválido.` |
+| `cpfCliente` | obrigatório; após normalização, CPF válido — 11 dígitos com dígitos verificadores corretos | `Campo obrigatório.` / `CPF inválido.` |
 | `nomeCliente` | obrigatório, não vazio nem só espaços; no máximo 200 caracteres | `Campo obrigatório.` / `O nome deve ter no máximo 200 caracteres.` |
 | `emailCliente` | obrigatório, no máximo 254 caracteres, formato de e-mail válido (nenhum caractere de espaço em branco é aceito, inclusive CR/LF) | `Campo obrigatório.` / `O e-mail deve ter no máximo 254 caracteres.` / `E-mail inválido.` |
-| `dataDesejadaInstalacao` | obrigatória, estritamente maior que hoje | `Campo obrigatório.` / `A data desejada de instalação deve ser futura.` |
+| `dataDesejadaInstalacao` | obrigatória; precisa cair em dia útil; precisa ter ao menos 5 dias úteis de antecedência | `Campo obrigatório.` / `A data de instalação deve cair em um dia útil.` / `A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de DD/MM/AAAA).` |
 | `itens` | obrigatória, ao menos um item, no máximo 100 | `Informe ao menos um item.` / `Informe no máximo 100 itens.` |
 | `itens[i]` | o elemento não pode ser `null` | `Campo obrigatório.` |
 | `itens[i].descricao` | obrigatória, não vazia; no máximo 300 caracteres | `Campo obrigatório.` / `A descrição deve ter no máximo 300 caracteres.` |
@@ -191,24 +214,50 @@ o endpoint chamam o mesmo método, de modo que o valor comparado e o valor
 armazenado não podem divergir. `200,004` é aceito contra itens que somam
 `200,00` e é armazenado (e devolvido) como `200,00`.
 
-**A data** é `DateOnly`. "Futura" exclui hoje: `data > hoje`. A data de hoje vem
-de um `TimeProvider` injetado (`TimeProvider.System` em produção, um provider
-fixo nos testes), para que os testes não dependam do relógio real nem quebrem à
-meia-noite. O instante vem sempre de `GetUtcNow()`, mas **o dia do calendário é
-o de São Paulo**: o instante é convertido para o fuso `America/Sao_Paulo`
-(resolvido uma única vez em um `static readonly`) antes de virar `DateOnly`. A
-API é escrita em português para vendedores brasileiros; sem a conversão, entre
-21h e meia-noite BRT o servidor já estaria em "amanhã" e rejeitaria como não
-futuro o próximo dia do calendário brasileiro.
+**A data** é `DateOnly`. A data de hoje vem de um `TimeProvider` injetado
+(`TimeProvider.System` em produção, um provider fixo nos testes), para que os
+testes não dependam do relógio real nem quebrem à meia-noite. O instante vem
+sempre de `GetUtcNow()`, mas **o dia do calendário é o de São Paulo**: o instante
+é convertido para o fuso `America/Sao_Paulo` (resolvido uma única vez em um
+`static readonly`) antes de virar `DateOnly`. A API é escrita em português para
+vendedores brasileiros; sem a conversão, entre 21h e meia-noite BRT o servidor já
+estaria em "amanhã" e deslocaria em um dia toda a janela de antecedência.
 
-**O documento** é normalizado removendo tudo que não é dígito antes de validar e
-antes de virar chave de duplicidade. Logo `529.982.247-25` e `52998224725` são o
-mesmo cliente.
+**Dia útil é segunda a sexta. Feriado conta como dia útil.** A regra é puramente
+de calendário semanal, sem tabela de feriados. É uma simplificação consciente:
+excluir feriados nacionais exigiria calcular a Páscoa (Carnaval, Sexta-feira
+Santa e Corpus Christi são móveis) e manter uma tabela, o que tornaria o cálculo
+de datas a parte mais complexa do sistema. A consequência aceita é que numa
+semana com feriado a antecedência real fica menor que cinco dias de trabalho.
 
-**CPF/CNPJ**: 11 dígitos validam pelos dígitos verificadores de CPF, 14 pelos de
-CNPJ; qualquer outro tamanho é inválido. Sequências de dígitos idênticos
-(`11111111111`, `00000000000000`) são rejeitadas mesmo quando os dígitos
-verificadores fecham matematicamente.
+**Antecedência de 5 dias úteis.** A contagem começa no dia seguinte a hoje, e a
+data de instalação pode ser o quinto dia útil contado. Com hoje em quarta
+29/07/2026: quinta 30/07 é o 1º, sexta 31/07 o 2º, segunda 03/08 o 3º, terça
+04/08 o 4º, quarta 05/08 o 5º. A primeira data aceita é **05/08**.
+
+A data de instalação também precisa ser ela mesma um dia útil: um sábado é
+rejeitado ainda que esteja bem depois do quinto dia útil. Seria incoerente não
+contar fim de semana como prazo e ao mesmo tempo aceitá-lo como dia de
+instalação.
+
+As duas violações são independentes e **agregadas**: um sábado cedo demais
+reporta as duas mensagens, como qualquer outro par de violações na API.
+
+A regra anterior — "a data precisa ser estritamente maior que hoje" — foi
+**removida**. O quinto dia útil é sempre futuro, então a checagem era redundante.
+
+A data limite dentro da mensagem é formatada `dd/MM/yyyy` com
+`CultureInfo.GetCultureInfo("pt-BR")` passada explicitamente, pelo mesmo motivo
+que o valor monetário: a cultura do processo não pode influenciar a resposta.
+
+**O CPF** é normalizado removendo tudo que não é dígito antes de validar e antes
+de virar chave de duplicidade. Logo `529.982.247-25` e `52998224725` são o mesmo
+cliente.
+
+**Validade do CPF**: exatamente 11 dígitos, com os dois dígitos verificadores
+corretos. Qualquer outro comprimento é inválido — inclusive 14 dígitos, que antes
+era aceito como CNPJ. Sequências de dígitos idênticos (`11111111111`) são
+rejeitadas mesmo quando os dígitos verificadores fecham matematicamente.
 
 **Validação de itens não interrompe a validação dos demais campos** — todas as
 regras rodam e o resultado é agregado.
@@ -221,16 +270,19 @@ como obrigatório em qualquer cenário.
 
 ## Duplicidade
 
-Uma solicitação é duplicada quando já existe outra com o **mesmo documento
-normalizado**, independentemente de data, itens ou valor. Um documento = no
-máximo uma solicitação registrada.
+Uma solicitação é duplicada quando já existe outra com o **mesmo CPF
+normalizado**, independentemente de data, itens ou valor. Um CPF = no máximo uma
+solicitação registrada.
 
 `InMemorySolicitacaoVendaRepository` usa
-`ConcurrentDictionary<string, SolicitacaoVenda>` com o documento normalizado
-como chave, registrado como singleton. A checagem e a inserção são uma única
-operação atômica (`TryAdd`), sem janela entre "consultar" e "gravar" sob
-requisições concorrentes. `TryAdd` retornando `false` é o sinal de duplicidade
-que o endpoint traduz em 409.
+`ConcurrentDictionary<string, SolicitacaoVenda>` com o CPF normalizado como
+chave, registrado como singleton. A checagem e a inserção são uma única operação
+atômica (`TryAdd`), sem janela entre "consultar" e "gravar" sob requisições
+concorrentes. `TryAdd` retornando `false` é o sinal de duplicidade que o endpoint
+traduz em 409.
+
+As solicitações **nunca são removidas**: o dicionário cresce pelo tempo de vida do
+processo.
 
 A interface `ISolicitacaoVendaRepository` existe para que os testes de integração
 isolem o estado entre fixtures.
@@ -240,45 +292,58 @@ isolem o estado entre fixtures.
 1. Desserializa o corpo. Falha de parse → 400.
 2. `SolicitacaoVendaValidator.Validate(request, hoje)` → se houver violações, 400
    com todas elas.
-3. Constrói `SolicitacaoVenda` com `id` novo e documento normalizado.
-4. `repository.TryAdd(...)` → `false` significa duplicado → 409.
+3. Constrói `SolicitacaoVenda` com `id` novo e CPF normalizado.
+4. `repository.TryAdicionar(...)` → `false` significa duplicado → 409.
 5. 201 com o corpo da resposta.
 
 A ordem importa: validação de formato vem antes da checagem de duplicidade, então
-um documento inválido retorna 400 (e não 409), mesmo que já exista algo parecido
+um CPF inválido retorna 400 (e não 409), mesmo que já exista algo parecido
 armazenado.
 
 ## Estratégia de testes
 
 Desenvolvimento por TDD: teste falhando, implementação, verde.
 
-**Unitários — `CpfCnpjTests`**: CPF válido com e sem máscara; CNPJ válido com e
-sem máscara; dígito verificador incorreto em cada um; dígitos repetidos;
-comprimento inválido (10, 12, 15 dígitos); string vazia; string com letras.
+**Unitários — `CpfTests`**: CPF válido com e sem máscara; dígito verificador
+incorreto no primeiro e no segundo dígito; dígitos repetidos; comprimento
+inválido (10, 12, 15 dígitos); **14 dígitos com CNPJ matematicamente válido,
+agora rejeitado** — regressão da mudança de 2026-07-30; string vazia; `null`;
+string com letras.
+
+**Unitários — `DiasUteisTests`**: sábado e domingo não são dia útil, segunda a
+sexta são; avançar 5 dias úteis a partir de quarta cai na quarta seguinte; a
+partir de sexta atravessa dois fins de semana; a partir de sábado e de domingo;
+avançar zero dias; virada de mês e virada de ano.
 
 **Unitários — `SolicitacaoVendaValidatorTests`**: caminho feliz sem violações; um
-teste por regra violada isoladamente (cada linha da tabela acima); data de hoje
-rejeitada; data de amanhã aceita; total divergente por centavos; uma requisição
-com múltiplas violações simultâneas provando a agregação; violação em item de
-índice 1 reportada como `itens[1]`.
+teste por regra violada isoladamente (cada linha da tabela acima); o quarto dia
+útil rejeitado e o quinto aceito; sábado rejeitado por não ser dia útil; sábado
+cedo demais reportando as duas mensagens; a mensagem de antecedência trazendo a
+data limite correta; total divergente por centavos; uma requisição com múltiplas
+violações simultâneas provando a agregação; violação em item de índice 1
+reportada como `itens[1]`.
 
 **Integração — `SolicitacoesVendaEndpointTests`** (via `WebApplicationFactory`,
 HTTP real, `TimeProvider` fixo):
 
-- 201 no caminho feliz, com `id` no corpo e documento normalizado
-- 400 para documento inválido
-- 400 para data no passado e 400 para data de hoje
+- 201 no caminho feliz, com `id` no corpo e CPF normalizado
+- 400 para CPF inválido
+- 400 para CNPJ válido enviado em `cpfCliente`
+- 400 para data sem a antecedência mínima
+- 400 para data em fim de semana
 - 400 para valor total divergente
 - 400 para lista de itens vazia
 - 400 para campo obrigatório ausente
 - 400 para JSON malformado
 - 400 agregando várias violações no mesmo `errors`
-- 409 no segundo POST com o mesmo documento
-- 409 quando o segundo POST usa o mesmo documento com máscara diferente
-- 201 quando dois documentos diferentes registram solicitações
+- 409 no segundo POST com o mesmo CPF
+- 409 quando o segundo POST usa o mesmo CPF com máscara diferente
+- 201 quando dois CPFs diferentes registram solicitações
 - `valorTotal` armazenado e devolvido arredondado em duas casas
 - "hoje" segue o calendário de São Paulo: com o relógio em `2026-07-29T02:00:00Z`
-  (28/07 23h em São Paulo), `2026-07-29` é aceita como futura
+  (28/07 23h em São Paulo), o quinto dia útil é **04/08** e não 05/08, então
+  `2026-08-04` é aceita. Em UTC o servidor veria 29/07 e rejeitaria essa data —
+  é isso que o teste discrimina.
 
 **Integração — `EntradaHostilTests`**: corpos JSON escritos à mão, não objetos
 anônimos bem formados. Todo Critical encontrado na revisão final era alcançável
@@ -292,4 +357,5 @@ vazio — precisa responder 400 (ou 409), nunca 5xx, e o corpo não pode conter 
 ## Fora de escopo
 
 Autenticação e identificação do vendedor; persistência real; endpoint `GET` de
-leitura; listagem e paginação; atualização ou cancelamento de solicitação.
+leitura; listagem e paginação; atualização ou cancelamento de solicitação;
+calendário de feriados.
