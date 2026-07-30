@@ -46,7 +46,8 @@ Respostas:
 
 - Todos os campos são obrigatórios e a lista precisa de ao menos um item
 - O `cpfCliente` precisa ser um CPF válido (aceita com ou sem máscara). CNPJ não é aceito
-- A data de instalação precisa ser futura — hoje não vale
+- A data de instalação precisa cair em um dia útil (segunda a sexta)
+- A data de instalação precisa ter ao menos 5 dias úteis de antecedência. Feriado conta como dia útil
 - O valor total precisa bater com a soma de `quantidade × valorUnitario` dos itens
 - Um CPF pode ter no máximo uma solicitação registrada
 

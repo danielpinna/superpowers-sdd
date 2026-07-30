@@ -82,9 +82,9 @@ public class SolicitacoesVendaEndpointTests
     }
 
     [Theory]
-    [InlineData("2026-07-28")]  // passado
-    [InlineData("2026-07-29")]  // hoje
-    public async Task RejeitaDataNaoFuturaComStatus400(string data)
+    [InlineData("2026-07-30")]  // amanha: so 1 dia util de antecedencia
+    [InlineData("2026-08-04")]  // 4o dia util
+    public async Task RejeitaDataSemAntecedenciaMinimaComStatus400(string data)
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
@@ -94,8 +94,30 @@ public class SolicitacoesVendaEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
 
         using var corpo = await LerJsonAsync(resposta);
+
+        // Ambas as datas do Theory sao dias uteis, entao a unica violacao e a de
+        // antecedencia — por isso a asserção pode ser exata no indice 0.
         Assert.Equal(
-            "A data desejada de instalação deve ser futura.",
+            "A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026).",
+            corpo.RootElement
+                .GetProperty("errors")
+                .GetProperty("dataDesejadaInstalacao")[0]
+                .GetString());
+    }
+
+    [Fact]
+    public async Task RejeitaDataEmFimDeSemanaComStatus400()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-08-08"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+
+        using var corpo = await LerJsonAsync(resposta);
+        Assert.Equal(
+            "A data de instalação deve cair em um dia útil.",
             corpo.RootElement
                 .GetProperty("errors")
                 .GetProperty("dataDesejadaInstalacao")[0]
@@ -196,16 +218,20 @@ public class SolicitacoesVendaEndpointTests
     }
 
     /// <summary>
-    /// 2026-07-29T02:00:00Z ainda e 28/07 as 23h em Sao Paulo, entao 2026-07-29
-    /// e um dia futuro para o vendedor brasileiro e deve ser aceito.
+    /// 2026-07-29T02:00:00Z ainda e terca 28/07 as 23h em Sao Paulo. Contando a
+    /// partir de terca 28, o 5o dia util e terca 04/08 (qua 29 = 1, qui 30 = 2,
+    /// sex 31 = 3, seg 03 = 4, ter 04 = 5). Em UTC o servidor veria quarta 29 e o
+    /// 5o dia util seria quarta 05/08, rejeitando 04/08. E isso que o teste
+    /// discrimina.
     /// </summary>
     [Fact]
     public async Task HojeSegueOCalendarioDeSaoPauloENaoOUtc()
     {
-        using var factory = new ApiFactory(new DateTimeOffset(2026, 7, 29, 2, 0, 0, TimeSpan.Zero));
+        using var factory = new ApiFactory(
+            new DateTimeOffset(2026, 7, 29, 2, 0, 0, TimeSpan.Zero));
         using var client = factory.CreateClient();
 
-        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-07-29"));
+        var resposta = await client.PostAsJsonAsync(Rota, CorpoValido(data: "2026-08-04"));
 
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
     }

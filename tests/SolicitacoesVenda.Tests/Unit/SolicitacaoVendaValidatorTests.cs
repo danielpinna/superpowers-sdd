@@ -119,39 +119,6 @@ public class SolicitacaoVendaValidatorTests
     }
 
     [Fact]
-    public void DataNoPassadoEhRejeitada()
-    {
-        var erros = Validar(RequisicaoValida() with
-        {
-            DataDesejadaInstalacao = Hoje.AddDays(-1),
-        });
-
-        Assert.Equal(
-            ["A data desejada de instalação deve ser futura."],
-            erros["dataDesejadaInstalacao"]);
-    }
-
-    [Fact]
-    public void DataDeHojeEhRejeitada()
-    {
-        var erros = Validar(RequisicaoValida() with { DataDesejadaInstalacao = Hoje });
-
-        Assert.Equal(
-            ["A data desejada de instalação deve ser futura."],
-            erros["dataDesejadaInstalacao"]);
-    }
-
-    [Fact]
-    public void DataDeAmanhaEhAceita()
-    {
-        var resultado = SolicitacaoVendaValidator.Validate(
-            RequisicaoValida() with { DataDesejadaInstalacao = Hoje.AddDays(1) },
-            Hoje);
-
-        Assert.True(resultado.IsValid);
-    }
-
-    [Fact]
     public void ListaDeItensAusenteExigeAoMenosUmItem()
     {
         var erros = Validar(RequisicaoValida() with { Itens = null });
@@ -468,10 +435,94 @@ public class SolicitacaoVendaValidatorTests
         Assert.Equal(["Campo obrigatório."], erros["nomeCliente"]);
         Assert.Equal(["E-mail inválido."], erros["emailCliente"]);
         Assert.Equal(
-            ["A data desejada de instalação deve ser futura."],
+            ["A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026)."],
             erros["dataDesejadaInstalacao"]);
         Assert.Equal(["Informe ao menos um item."], erros["itens"]);
         Assert.Equal(["Campo obrigatório."], erros["valorTotal"]);
         Assert.Equal(6, erros.Count);
+    }
+
+    // Hoje e quarta 29/07/2026. O 5o dia util e quarta 05/08:
+    // qui 30 = 1, sex 31 = 2, seg 03 = 3, ter 04 = 4, qua 05 = 5.
+
+    [Fact]
+    public void QuintoDiaUtilEhAceito()
+    {
+        var resultado = SolicitacaoVendaValidator.Validate(
+            RequisicaoValida() with { DataDesejadaInstalacao = new DateOnly(2026, 8, 5) },
+            Hoje);
+
+        Assert.True(resultado.IsValid);
+    }
+
+    [Fact]
+    public void QuartoDiaUtilEhRejeitadoPorAntecedencia()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            DataDesejadaInstalacao = new DateOnly(2026, 8, 4),
+        });
+
+        Assert.Equal(
+            ["A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026)."],
+            erros["dataDesejadaInstalacao"]);
+    }
+
+    [Theory]
+    [InlineData("2026-07-28")]  // ontem
+    [InlineData("2026-07-29")]  // hoje
+    [InlineData("2026-07-30")]  // amanha
+    public void DataSemAntecedenciaSuficienteEhRejeitada(string data)
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            DataDesejadaInstalacao = DateOnly.Parse(data),
+        });
+
+        Assert.Contains(
+            "A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026).",
+            erros["dataDesejadaInstalacao"]);
+    }
+
+    [Fact]
+    public void SabadoComAntecedenciaSuficienteEhRejeitadoPorNaoSerDiaUtil()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            DataDesejadaInstalacao = new DateOnly(2026, 8, 8),  // sabado, bem depois do 5o dia util
+        });
+
+        Assert.Equal(
+            ["A data de instalação deve cair em um dia útil."],
+            erros["dataDesejadaInstalacao"]);
+    }
+
+    [Fact]
+    public void DomingoComAntecedenciaSuficienteEhRejeitado()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            DataDesejadaInstalacao = new DateOnly(2026, 8, 9),  // domingo
+        });
+
+        Assert.Equal(
+            ["A data de instalação deve cair em um dia útil."],
+            erros["dataDesejadaInstalacao"]);
+    }
+
+    [Fact]
+    public void SabadoCedoDemaisReportaAsDuasViolacoes()
+    {
+        var erros = Validar(RequisicaoValida() with
+        {
+            DataDesejadaInstalacao = new DateOnly(2026, 8, 1),  // sabado E antes do 5o dia util
+        });
+
+        Assert.Equal(
+            [
+                "A data de instalação deve cair em um dia útil.",
+                "A data de instalação exige ao menos 5 dias úteis de antecedência (a partir de 05/08/2026).",
+            ],
+            erros["dataDesejadaInstalacao"]);
     }
 }
